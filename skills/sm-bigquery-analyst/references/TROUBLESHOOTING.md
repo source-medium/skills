@@ -8,20 +8,26 @@ Common failures and how to resolve them. Start with
 - **Every plan** reaches the data through the SourceMedium MCP, signed in with
   the user's SourceMedium account. Agency (partner) access works this way too.
 - **Direct warehouse access** (querying BigQuery with the user's own Google
-  account) is part of Pro, the dedicated warehouse:
+  account) comes from workspace membership, on every plan:
   - An accepted, direct workspace member is granted it automatically, usually
     within minutes, with a full re-sync every few hours.
   - The grant goes to the Google account whose email matches the workspace
     membership. `gcloud auth list` must show that same account.
-  - Viewers can read and run queries; editors and admins can also create their
-    own datasets, and admins can grant the customer's own service accounts.
-  - The customer's own Google Cloud admin cannot grant it to people:
-    hand-added user grants of SourceMedium's managed warehouse roles are
-    removed at the next sync.
-- **Foundation plans have no direct warehouse access.** Use the MCP.
+  - Every member can query the `sm_*` datasets except `sm_restricted` (finance
+    and payroll raw tables), which only Admins and the teammates an Admin
+    allows can read. Nobody can write to the `sm_*` datasets.
+- **On Foundation** (the shared project `sourcemedium-bi`), that access is
+  query-only on the workspace's own prefixed datasets, the same for every role.
+  Nobody can create datasets there. Queries run in `sourcemedium-bi`
+  (`--project sourcemedium-bi`).
+- **On Pro** (the dedicated project), viewers can read and run queries;
+  editors and admins can also create their own datasets, and admins can grant
+  the customer's own service accounts. The customer's own Google Cloud admin
+  cannot grant access to people: hand-added user grants of SourceMedium's
+  managed warehouse roles are removed at the next sync.
 
-So the fix for missing direct access on Pro is a workspace invitation, not an
-IAM ticket. Use `assets/BIGQUERY_ACCESS_REQUEST_TEMPLATE.md`.
+So the fix for missing direct access, on either plan, is a workspace
+invitation, not an IAM ticket. Use `assets/BIGQUERY_ACCESS_REQUEST_TEMPLATE.md`.
 
 ## CLI Tool Issues
 
@@ -59,11 +65,11 @@ Sign in as the Google account that matches your SourceMedium workspace email.
 
 ### Access Denied: bigquery.jobs.create
 
-You cannot run query jobs in this project. Either the plan has no direct
-warehouse access (use the MCP), your workspace membership has not synced yet
-(wait a few minutes after accepting the invitation), you are signed in as a
-different Google account, or your access is agency-only. If none applies,
-contact SourceMedium support.
+You cannot run query jobs in this project. Either your workspace membership
+has not synced yet (wait a few minutes after accepting the invitation), you are
+signed in as a different Google account, your access is agency-only (use the
+MCP), or, on Foundation, the job ran somewhere other than `sourcemedium-bi`.
+If none applies, contact SourceMedium support.
 
 ### Access Denied: bigquery.tables.getData, or "Not found: Dataset"
 
@@ -73,6 +79,10 @@ contact SourceMedium support.
   tenant is not yours; never try a similar name.
 - A table listed only for the dedicated warehouse (see `SCHEMA.md`) does not
   exist on the shared one.
+- `sm_restricted` (on Foundation, the workspace's restricted dataset) is
+  readable only by Admins and the teammates an Admin allows under Team → Data
+  access. The change takes effect once SourceMedium updates the warehouse
+  permissions.
 
 ### Table not found
 
@@ -125,11 +135,21 @@ The result had more rows than `--max-rows`. Aggregate further or narrow the
 query; raise `--max-rows` only when the full row set is genuinely needed. Never
 present a truncated result as complete.
 
+### MCP result `truncated: true`
+
+A warehouse result through the MCP holds up to 5,000 rows and about 150 KB.
+Narrow or aggregate the query. Follow `next_cursor` only when every row is
+needed. Other MCP error codes, such as `QUERY_SCOPE_DENIED` and
+`SOURCE_UNAVAILABLE`, are in `MCP.md`.
+
 ### A number disagrees with SourceMedium's dashboards or the MCP
 
 Check, in order: the valid-order filter, the catalog definition and its
-`filter_condition`, the date column and timezone, store and channel scope, and
-whether a ratio was averaged instead of aggregated then divided.
+`filter_condition`, the date column and timezone, store and channel scope,
+whether refunds count on the order date or the day processed, the currency, and
+whether a ratio was averaged instead of aggregated then divided. A number from
+the live Shopify or Meta tools follows the provider's definitions and will not
+match a SourceMedium metric.
 
 ## Cost and Performance
 
@@ -150,5 +170,5 @@ queries.
 1. Run the doctor and keep its output.
 2. Copy the exact error message.
 3. If the SourceMedium MCP is connected, `get_account_health` reports connection
-   and pipeline problems.
-4. Share both with SourceMedium support.
+   and pipeline problems. Keep the `request_id` of any failed MCP call.
+4. Share them with SourceMedium support.

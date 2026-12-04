@@ -25,7 +25,7 @@ Zero charts is valid when a chart would add no information.
 
 - Use the existing app or BI tool's charting stack when the dashboard is being
   added to an existing codebase or workspace.
-- Use Metabase, Looker Studio, Tableau, or Power BI native visualization
+- Use Metabase, Data Studio, Tableau, or Power BI native visualization
   settings when the target is one of those tools.
 - Use the bundled Vega-Lite HTML builder for portable standalone artifacts,
   quick local drafts, and agent-to-agent handoff.
@@ -42,7 +42,7 @@ Vega-Lite v6 specs.
 - Use explicit field types (`quantitative`, `temporal`, `nominal`, `ordinal`) so
   axes and legends render correctly without guessing.
 - Non-additive metrics (AOV, ROAS, MER, CAC, rates) must not be summed across
-  rows in chart data — recompute them at the displayed grain.
+  rows in chart data. Recompute them at the displayed grain.
 - For legacy embeds requiring v5, downgrade deliberately and note the constraint
   in the dashboard notes.
 
@@ -52,6 +52,9 @@ Vega-Lite v6 specs.
   denominators belong in tooltips or secondary charts.
 - Period-over-period dashboards often need two views: magnitude and change.
 - Unequal period lengths require day-normalized metrics before comparison.
+- Compare a period still in progress with the same span of the period before:
+  a month to date against the previous month to date, through the latest day
+  with data, as SourceMedium's Metabase foundation does.
 - Non-additive metrics such as AOV, ROAS, MER, CAC, rates, and percentages
   should not be summed in charts.
 - Use automatic or range-aware time grain when the target BI tool supports it;
@@ -65,7 +68,8 @@ Vega-Lite v6 specs.
 Before finalizing:
 
 - Every chart has a source SQL receipt.
-- Every chart has enough rows to support its claim.
+- Every chart has enough rows to support its claim, and a chart built from a
+  truncated result says so.
 - Units match axis labels and tooltip formats.
 - Partial periods are labeled or excluded.
 - Legends are visible for color encodings.

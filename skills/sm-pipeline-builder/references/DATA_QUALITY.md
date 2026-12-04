@@ -2,7 +2,7 @@
 
 A green scheduler proves runs happened. It proves nothing about the data.
 Every pipeline ships with the checks below, running on a schedule, with
-failures routed to a human — not just a log.
+failures routed to a human, not just a log.
 
 ## 1. Coverage checks beat status checks
 
@@ -20,7 +20,7 @@ Assert on the data, not the exit code:
 - **Freshness per stream**: `MAX(event_time)` and `MAX(_synced_at)` per
   stream, compared against the declared cadence plus close lag. A slowly
   changing reference table and a dead event stream look identical without
-  per-stream expectations — declare which streams may legitimately sit idle.
+  per-stream expectations. Declare which streams may legitimately sit idle.
 - **Source parity on samples**: after bootstrap and after any logic change,
   reconcile totals (spend, revenue, counts) between the warehouse and the
   source UI/API for a 3–5 entity sample over a recent window. Totals must
@@ -28,8 +28,8 @@ Assert on the data, not the exit code:
 
 ## 2. Correctness tests on the tables
 
-Run these as scheduled tests (dbt tests, scheduled queries, or CI — the
-mechanism matters less than the cadence):
+Run these as scheduled tests. The mechanism (dbt tests, scheduled queries,
+or CI) matters less than the cadence:
 
 - **PK uniqueness**: `GROUP BY pk HAVING COUNT(*) > 1` returns nothing.
   Any surplus means an append landed where a merge belonged, or a NULL key
@@ -44,23 +44,23 @@ mechanism matters less than the cadence):
 - **Validity flags**: test/cancelled/invalid rows are excluded from marts
   by an explicit flag (`is_*_valid`), and the flag's definition is tested,
   not assumed. When joining SourceMedium orders, that flag is
-  `is_order_sm_valid = TRUE` — see `references/SM_INTEGRATION.md`.
+  `is_order_sm_valid = TRUE`. See `references/SM_INTEGRATION.md`.
 
 ## 3. The validation ladder for any change
 
 1. **Canary**: bounded run (one entity, one small window, capped rows).
-   Verify target rows, load metadata, and the run log — not just the exit code.
+   Verify target rows, load metadata, and the run log, not just the exit code.
 2. **Sample backfill**: one full business cycle; reconcile totals to source.
 3. **Full history** (if the change touches grain, keys, or money): rebuild
    into a scratch table, diff row counts and metric totals against
    production, explain every delta. Apparent "data loss" is often a dedup
-   fix — confirm which before shipping.
+   fix, so confirm which before shipping.
 4. **Incremental**: run the daily path twice; the second run should load
    only the overlap window and change nothing else.
 5. **Monitor**: freshness and coverage checks stay green for two full
    cadences before the change is called done.
 
-Validate a modified incremental model full-refresh first, then incremental —
+Validate a modified incremental model full-refresh first, then incremental:
 both runs, every time.
 
 ## 4. Failure semantics for checks
@@ -73,5 +73,5 @@ both runs, every time.
   Advisory rows persist as documentation with a reason; only actionable
   debt pages.
 - A check that fails on a known structural condition without naming it is
-  a bad check — encode the condition (history limit, late opt-in, deleted
+  a bad check. Encode the condition (history limit, late opt-in, deleted
   at source) so the next reader doesn't re-investigate.

@@ -3,7 +3,7 @@
 
 Checks that the spec declares everything an idempotent, operable pipeline
 needs: source, destination, per-stream name, grain, primary key, load mode,
-and — per mode — the cursor, overlap, restatement horizon, and window column
+and, per mode, the cursor, overlap, restatement horizon, and window column
 that make re-running a window safe. Also enforces the hard rules a spec can
 violate on paper: never writing to SourceMedium datasets (`sm_*`, or
 `<tenant>_sm_*` on the shared project), never
@@ -161,15 +161,15 @@ def scan_for_credentials(node: object, path: str, report: Report) -> None:
     for label, pattern in CREDENTIAL_PATTERNS:
         if pattern.search(node):
             report.error(
-                f"`{path}` looks like a live {label}: specs name secrets, never carry them — "
-                "put the value in a secret manager and reference it by name, then rotate this one"
+                f"`{path}` looks like a live {label}: specs name secrets, never carry them. "
+                "Put the value in a secret manager and reference it by name, then rotate this one"
             )
             return
     leaf = path.rsplit(".", 1)[-1]
     if SECRETISH_KEY_RE.search(leaf) and OPAQUE_BLOB_RE.match(node.strip()):
         report.error(
             f"`{path}` looks like a credential value, not a secret name: specs name secrets, "
-            "never carry them — reference the secret by name and rotate this value"
+            "never carry them. Reference the secret by name and rotate this value"
         )
 
 
@@ -214,7 +214,7 @@ def validate_destination(spec: dict, report: Report) -> None:
         if not destination.get("pii"):
             report.error(
                 "`destination.pii` is required for an external destination: list the PII columns "
-                "leaving the warehouse, or `none` — egress without a declared PII scope is not reviewable"
+                "leaving the warehouse, or `none`: egress without a declared PII scope is not reviewable"
             )
 
     # Hard rule: bespoke pipelines read SourceMedium datasets and write their own.
@@ -230,7 +230,7 @@ def validate_destination(spec: dict, report: Report) -> None:
         if SM_DATASET_RE.match(value.strip()):
             report.error(
                 f"`destination.{field}` is `{value}`: never write to SourceMedium datasets "
-                "(`sm_*`, or `<tenant>_sm_*` on the shared project) — they are rebuilt by "
+                "(`sm_*`, or `<tenant>_sm_*` on the shared project): they are rebuilt by "
                 "SourceMedium jobs and your writes will be overwritten. "
                 "Land bespoke tables in a customer-owned dataset"
             )
@@ -287,8 +287,8 @@ def validate_key_derivation(
     undeclared = [key for key in keys if key not in grain and key != surrogate_name]
     if undeclared:
         report.error(
-            f"{where}: `primary_key` columns not derivable from `grain`: {', '.join(undeclared)} — "
-            "add them to the grain, or declare a `surrogate_key` with `name` and `from` "
+            f"{where}: `primary_key` columns not derivable from `grain`: {', '.join(undeclared)}. "
+            "Add them to the grain, or declare a `surrogate_key` with `name` and `from` "
             "(required anyway when any grain column is nullable: NULL keys never MERGE)"
         )
 
@@ -309,8 +309,8 @@ def validate_surrogate_key(
         name = None
     elif name not in keys:
         report.error(
-            f"{where}: `surrogate_key.name` `{name}` is not in `primary_key` — "
-            "declare the surrogate as the merge key it is meant to be"
+            f"{where}: `surrogate_key.name` `{name}` is not in `primary_key`. "
+            "Declare the surrogate as the merge key it is meant to be"
         )
 
     sources = column_list(surrogate.get("from"))
@@ -320,8 +320,8 @@ def validate_surrogate_key(
         outside = [column for column in sources if column not in grain]
         if outside:
             report.error(
-                f"{where}: `surrogate_key.from` columns not in `grain`: {', '.join(outside)} — "
-                "hash the declared grain so the key moves when the grain moves"
+                f"{where}: `surrogate_key.from` columns not in `grain`: {', '.join(outside)}. "
+                "Hash the declared grain so the key moves when the grain moves"
             )
     return name
 
@@ -346,7 +346,7 @@ def validate_append_restate(stream: dict, incremental: dict, where: str, report:
         report.error(f"{where}: append_restate mode requires positive `restatement_days`")
     if not incremental.get("window_column"):
         report.error(
-            f"{where}: append_restate mode requires `incremental.window_column` — the column the "
+            f"{where}: append_restate mode requires `incremental.window_column`: the column the "
             "window DELETE targets. The fetch window and the delete window must be the same window, "
             "and that is only checkable when the column is named"
         )
@@ -424,7 +424,7 @@ def main() -> int:
         # Every known malformed shape is reported by the helpers above; the QA
         # harness fuzzes the spec tree to keep it that way. Reaching here means
         # a validator bug, not a spec problem, so say so rather than blaming
-        # the file — and still exit 2 so no caller mistakes it for success.
+        # the file, and still exit 2 so no caller mistakes it for success.
         print(f"internal error: validator bug on {path}: {type(exc).__name__}: {exc}", file=sys.stderr)
         print("hint: this is a bug in validate_pipeline_spec.py; please report the spec shape", file=sys.stderr)
         return 2

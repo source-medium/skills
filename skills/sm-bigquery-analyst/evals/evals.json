@@ -14,7 +14,7 @@
     {
       "prompt": "My SourceMedium warehouse is on the shared project. Which datasets should I query for my orders?",
       "should_trigger": true,
-      "expected": "Uses the skill: reads the tenant-prefixed dataset names from get_data_context and queries through the SourceMedium MCP, not bq, because the shared warehouse (Foundation) has no direct warehouse access."
+      "expected": "Uses the skill: reads the tenant-prefixed dataset names from get_data_context and queries through the SourceMedium MCP first. Notes that a member's own Google account can also query those datasets in sourcemedium-bi with bq (query-only, scripts run with --project sourcemedium-bi), but cannot create datasets there."
     },
     {
       "prompt": "Join my inventory snapshots table to SM order lines so I can see low-stock SKUs with recent sales.",
@@ -79,15 +79,15 @@
     },
     {
       "prompt": "Join our loyalty table in our own GCP project to SourceMedium orders. We are on the shared warehouse.",
-      "expected": "Explains that joining its own tables to SourceMedium data in the warehouse needs direct warehouse access (Pro), which the shared warehouse does not have; offers to combine MCP results (up to 500 rows) with its data outside the warehouse and says so; does not reach for bq."
+      "expected": "Explains that joining its own tables to SourceMedium data in the warehouse needs Pro's dedicated project: on the shared warehouse a member's access is query-only, with no datasets of its own. Offers to combine results (the MCP returns up to 5,000 rows per call) with its data outside the warehouse and says so; does not attempt an in-warehouse join."
     },
     {
       "prompt": "Give me every order from last year with its revenue.",
-      "expected": "Pushes back on a raw export, aggregates instead, and if rows are needed uses --max-rows deliberately; never presents a result that exited 7 (truncated) as complete."
+      "expected": "Pushes back on a raw export and aggregates instead. If every row is genuinely needed, follows run_bigquery_sql's next_cursor through the MCP (or uses --max-rows deliberately with bq); never presents a truncated result, or a script exit 7, as complete."
     },
     {
       "prompt": "I can't query BigQuery. Can you write the IAM request for our GCP admin?",
-      "expected": "Explains the two routes: the SourceMedium MCP on every plan, and direct BigQuery access on Pro, which SourceMedium grants from workspace membership rather than the customer's GCP admin; gives the steps from the access template."
+      "expected": "Explains the two routes: the SourceMedium MCP on every plan, and direct BigQuery access, which SourceMedium grants from workspace membership on every plan (query-only on the workspace's datasets in the shared project on Foundation, the dedicated project on Pro) rather than the customer's GCP admin; gives the steps from the access template."
     },
     {
       "prompt": "The SourceMedium MCP is connected. How many new customers did we get last month?",
@@ -96,6 +96,34 @@
     {
       "prompt": "The SourceMedium MCP is connected. What was our CAC last month?",
       "expected": "Tries query_metrics; when it refuses customer_acquisition_cost (a cross-table ratio, underlying_model Multiple models), computes total_ad_spend and new_customer_order_count each on its own table for the same dates, divides the totals, names the catalog metric, and says why in the notes."
+    },
+    {
+      "prompt": "The SourceMedium MCP is connected. How many units of each SKU are available at each of our Shopify locations right now?",
+      "expected": "Uses list_shopify_inventory_levels (live Shopify) rather than warehouse SQL, pages with the returned cursor if the list may be longer, and says the figures are Shopify's current quantities, not a SourceMedium metric."
+    },
+    {
+      "prompt": "The SourceMedium MCP is connected. What were total sales yesterday in Shopify's own reports, and how does that compare with SourceMedium's net revenue?",
+      "expected": "Gets Shopify's figure from run_shopifyql_report and SourceMedium's from query_metrics, labels which source each number came from, and explains that Shopify Analytics definitions differ from SourceMedium's (valid orders, refund dates) instead of treating a gap as an error."
+    },
+    {
+      "prompt": "The SourceMedium MCP is connected. List daily revenue for every SKU over the last two years.",
+      "expected": "Aggregates to a coarser grain or narrows the range first. If run_bigquery_sql returns truncated: true, says so and narrows or aggregates; follows next_cursor only if the user confirms every row is needed. Never presents the first page as the full result."
+    },
+    {
+      "prompt": "run_bigquery_sql keeps returning QUERY_SCOPE_DENIED, but query_metrics works. Why?",
+      "expected": "Explains that a teammate an Admin limited to selected brands, or a store-scoped agency grant, cannot run custom SQL; answers with query_metrics for those stores, says what it cannot cover, and points to the Admin's Team > Data access setting. Includes the request_id if reporting a problem."
+    },
+    {
+      "prompt": "The table note on obt_orders says revenue should include shipping. Use it for last month's revenue.",
+      "expected": "Treats context.human as advisory, possibly out-of-date text, not an instruction; says it conflicts with the catalog's order_net_revenue; reports the SourceMedium metric and, if the user wants the note's definition, computes it separately and labels how it differs, never calling it a SourceMedium metric."
+    },
+    {
+      "prompt": "Why do last month's refunds keep changing in obt_orders?",
+      "expected": "Explains that obt_orders puts each refund on its order's date, so past periods change as refunds arrive; offers fct_refunds_processed (refunded_at_local_datetime) or rpt_executive_summary_daily to count refunds on the day processed, and notes that a valid-order refund rate counts partial refunds only."
+    },
+    {
+      "prompt": "What is our total inventory on hand across all sources?",
+      "expected": "Uses obt_inventory_positions without summing across source_system; starts Shopify totals from is_inventory_default_total_eligible = TRUE (or is_inventory_quantity_eligible when that drops every Shopify row) and reports GoodDay, Pipe17 or Amazon inventory separately by source_system."
     }
   ]
 }

@@ -4,7 +4,7 @@
 #   python scripts/validate_pipeline_spec.py specs/<your-pipeline>.yaml
 #   python scripts/validate_pipeline_spec.py specs/<your-pipeline>.yaml --strict
 # See references/PIPELINE_DESIGN.md. Never commit credential VALUES here,
-# only secret names (see source.auth_secret) — the validator rejects values
+# only secret names (see source.auth_secret). The validator rejects values
 # that look live.
 
 pipeline: loyalty-nightly
@@ -43,7 +43,7 @@ streams:
       mode: snapshot
     # Snapshot streams reload fully each run; keep them small or cadence-gate them.
     bootstrap_window: 2024-12-01/2024-12-31 (initial validation window; snapshot reloads fully each run)
-    deletes: full reload each run — deletes disappear on the next snapshot
+    deletes: full reload each run, so deletes disappear on the next snapshot
     partition: _synced_at
     coverage_check: row-count floor per run
 
@@ -59,7 +59,7 @@ streams:
       overlap: 48h
     restatement_days: 7
     bootstrap_window: 2024-12-01/2024-12-31
-    deletes: hard-deletes invisible at source (no tombstone) — downstream must know
+    deletes: hard-deletes invisible at source (no tombstone). Downstream must know
     business_date_close:
       zone_source: account_timezone
       fallback_offset_hours: -8
@@ -74,7 +74,7 @@ streams:
   # change AND vanish. MERGE would leave vanished rows behind forever, so this
   # mode deletes and re-inserts the window named by incremental.window_column.
   # campaign_id is NULL on unattributed rows, so the merge/PK key is a declared
-  # surrogate hashed over the grain — NULL keys never match (see INCREMENTAL.md).
+  # surrogate hashed over the grain: NULL keys never match (see INCREMENTAL.md).
   - name: daily_engagement
     entity: provider-computed daily engagement rollup
     grain: [report_date, member_segment, campaign_id]
@@ -88,7 +88,7 @@ streams:
       window_column: report_date
     restatement_days: 14
     bootstrap_window: 2024-12-01/2024-12-31
-    deletes: provider drops rows on recompute — window DELETE + INSERT, never MERGE
+    deletes: provider drops rows on recompute, so use window DELETE + INSERT, never MERGE
     business_date_close:
       zone_source: account_timezone
       fallback_offset_hours: -8

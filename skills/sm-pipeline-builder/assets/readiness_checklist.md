@@ -6,12 +6,16 @@ box unless the exception is written down with an owner and a date.
 
 ## Spec
 
+- [ ] Native path ruled out: SourceMedium does not already connect the
+  source (or the extract covers only what its connector lacks), and the job
+  is more than copying SourceMedium tables into the customer's BigQuery,
+  which Destinations does
 - [ ] Spec file validates clean: `validate_pipeline_spec.py <spec> --strict`
   (the per-pipeline copy, not the untouched template)
 - [ ] Grain, primary key, cursor, overlap, bounded bootstrap window, deletes
   behavior per stream, and auth failure mode are declared per spec
 - [ ] Source behaviors recorded from live probes (pagination stop, money
-  units, history limit, restatement horizon, timezone close) — no "per docs"
+  units, history limit, restatement horizon, timezone close). No "per docs"
   entries without a probe note
 - [ ] Credential is a secret name, not a value, and least-privilege access
   is confirmed
@@ -65,7 +69,13 @@ box unless the exception is written down with an owner and a date.
 ## Integrate (when joining SourceMedium data)
 
 - [ ] Reads SourceMedium datasets only; writes to customer-owned datasets only
-  (never `sm_*`, `<tenant>_sm_*`, or anything in `sourcemedium-bi`)
+  (never `sm_*`, including the datasets Destinations delivers into the
+  customer's project, `<tenant>_sm_*`, or anything in `sourcemedium-bi`)
+- [ ] `sm_restricted` (finance and payroll) is read only with a reason stated
+  in the spec, and anything derived from it lands in a dataset restricted to
+  the same readers
+- [ ] When reading Destinations copies, freshness gates on the copied tables,
+  and a missing or empty delivered table fails the run
 - [ ] Joins use verified keys with cardinality checked; customer side
   pre-aggregated unless 1:1 proven
 - [ ] `is_order_sm_valid = TRUE` (or the relevant validity flag) applied

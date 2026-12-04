@@ -330,6 +330,33 @@ ORDER BY net_revenue DESC
 
 `net_check` is 0 up to rounding.
 
+## Refund Rate, Full Refunds Included
+
+Fully refunded orders are not valid orders, so a refund rate on valid orders
+alone counts partial refunds only. This adds the fully refunded orders that
+were not cancelled, on the valid channels. Refunds sit on the order's date here;
+`fct_refunds_processed` dates them by when they were processed.
+
+```sql
+SELECT
+  DATE_TRUNC(DATE(order_processed_at_local_datetime), WEEK(MONDAY)) AS week_start,
+  SUM(order_gross_revenue) AS gross_revenue,
+  ABS(SUM(order_refunds)) AS refunds,
+  SAFE_DIVIDE(ABS(SUM(order_refunds)), SUM(order_gross_revenue)) AS refund_rate
+FROM `<project>.<sm_transformed_v2>.obt_orders`
+WHERE (
+    is_order_sm_valid = TRUE
+    OR (
+      order_payment_status = 'refunded'
+      AND order_cancelled_at IS NULL
+      AND sm_channel IN ('online_dtc', 'amazon', 'tiktok_shop', 'retail', 'wholesale')
+    )
+  )
+  AND DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+GROUP BY week_start
+ORDER BY week_start DESC
+```
+
 ## Channel Mapping Debug
 
 ```sql

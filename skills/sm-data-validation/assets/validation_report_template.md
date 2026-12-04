@@ -22,7 +22,7 @@ One sentence that a non-technical reader can act on.
 | Timestamp | processed | `order_processed_at` | same |
 | Valid order | includes cancelled, excludes test | `is_order_sm_valid` | pulled unfiltered, classified |
 | Channel scope | every order (quoted figure excluded POS) | every `sm_channel` | compared unfiltered; quoted figure reproduced separately with `--basis exclude-pos` |
-| Currency | USD | USD | same |
+| Currency | USD (Shopify store currency) | USD (`order_currency_code`; rows not converted) | same |
 | Refund attribution | refund day | original order | compared at order grain |
 
 ## Numbers
@@ -50,8 +50,8 @@ Residual after attribution: <amount> across <n> orders.
 
 ## Receipts
 
-- Acquisition vector: 2 (browser), ShopifyQL in `assets/shopifyql/sales_by_order.shopifyql` with SINCE 2026-07-26 UNTIL 2026-08-03, no filters
-- SM extract: `sm_extract.sql` (below), through the MCP in <n> pages, none truncated (receipt per page), or with direct access, dry-run <bytes>
+- Acquisition vector: 1 (SourceMedium MCP), `assets/shopifyql/sales_by_order.shopifyql` with SINCE 2026-07-26 UNTIL 2026-08-03, no filters, through `run_shopifyql_report` in <n> pages (`LIMIT <page_size>` with `OFFSET`, request_id per page, read at <time>), net_sales summed to the sales-by-day total; or 3 (browser) or 4 (CSV) with the exported file named
+- SM extract: `sm_extract.sql` (below), through the MCP in <n> pages following `next_cursor`, rows equal to `total_rows` (receipt per page), or with direct access, dry-run <bytes>
 - Comparator: `python scripts/sm_reconcile_orders.py --shopify … --sm … --window 2026-07-27 2026-08-02 --quoted-shopify-net <amount> --quoted-sm-net <amount> --shopify-utc-offset -7`
 
 ```sql

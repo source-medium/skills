@@ -15,14 +15,14 @@ reason written into the pipeline spec.
   `DELETE`, `MERGE`, or `TRUNCATE` for **30 minutes** after the write, so a
   snapshot pattern (DELETE + INSERT) or a follow-up MERGE fails against
   freshly streamed rows. Rows written by the **Storage Write API over gRPC**
-  can be modified by DML immediately — on that path this argument does not
+  can be modified by DML immediately. On that path this argument does not
   apply, and "use batch because of the buffer" is simply wrong.
 - Two other streaming delays are often confused with the DML restriction and
   are not it: recently streamed rows may be unavailable to **table copy**,
   and `_PARTITIONTIME` on an ingestion-time partitioned table may stay NULL,
   each typically for a few minutes and **in rare cases up to 90**. If a
   backfill's copy step or partition pruning misbehaves right after a stream,
-  this is why — not the 30-minute DML window.
+  this is why, not the 30-minute DML window.
 - Prefer batch loads anyway, for reasons that survive every path above: a
   load job commits atomically, so one window is one addressable unit that
   either landed or didn't; batch loading is free where streaming is billed
@@ -35,7 +35,7 @@ reason written into the pipeline spec.
 
 - Partition by the business date column consumers filter on
   (`DATE(event_time)`, `report_date`). Partitioning is what makes
-  dry-runnable, cost-capped queries possible — and what makes backfill
+  dry-runnable, cost-capped queries possible, and what makes backfill
   windows cheap to rewrite.
 - Cluster by the next most-filtered columns: tenant or store id first, then
   entity id. One dataset scan shared across tenants stays affordable only
@@ -53,10 +53,10 @@ reason written into the pipeline spec.
   jobs, query jobs writing to a partition, and DML. A windowed
   DELETE + INSERT backfill touches partitions on both halves of every
   window, so a wide day-grained campaign is the pattern most likely to hit
-  this — mid-campaign, after some windows have already landed. Size backfill
+  this: mid-campaign, after some windows have already landed. Size backfill
   chunks against the current limit on the quotas page
-  (https://cloud.google.com/bigquery/quotas — the number changes, so read it
-  rather than trusting a figure written here), spread a large re-walk across
+  (https://cloud.google.com/bigquery/quotas). The number changes, so read it
+  rather than trusting a figure written here. Spread a large re-walk across
   days, and treat the quota error as a deferrable fault with a cooldown
   (`references/OPERATIONS.md`), never as a failed window to retry immediately.
 
@@ -99,10 +99,10 @@ Money bugs are silent and always in the same three places:
 
 - Land nested structures as JSON strings on the raw table; unpack into
   typed columns in the clean layer. Dynamic provider keys (per-platform
-  maps, custom attributes) stay JSON forever — one new vendor key must not
+  maps, custom attributes) stay JSON forever: one new vendor key must not
   add one new column.
 - New nullable column: evolution, safe. New REQUIRED column on a loaded
-  table: every historical row violates it — backfill it or keep it NULLABLE.
+  table: every historical row violates it, so backfill it or keep it NULLABLE.
 - Grain change (add/remove a dimension): rebuild, per
   `references/INCREMENTAL.md`. Schema compatibility checks at load time
   catch the accident; they do not bless the change.
@@ -129,5 +129,5 @@ Every loaded row carries, at minimum:
 
 Plus one append-only run-log table per pipeline: run id, window start/end,
 rows extracted, rows loaded, cursor before/after, outcome. When something
-looks wrong six months from now, this table — not the scheduler UI — is the
+looks wrong six months from now, this table, not the scheduler UI, is the
 evidence.

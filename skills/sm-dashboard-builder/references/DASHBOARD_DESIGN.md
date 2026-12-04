@@ -47,10 +47,11 @@ A good BI dashboard answers one operating question. Structure it in this order:
   - Marketing operations: last 7/30 days; daily or intra-day refresh when data supports it.
   - Real-time operations: shorter range and faster refresh only if query cost and freshness allow it.
 - For self-contained HTML snapshots, label the dashboard as point-in-time unless it has a real refresh path.
+- A live Claude or ChatGPT dashboard refreshes through each viewer's connection; show the date its data runs through.
 
 ## Performance Budgets
 
-- Pre-aggregate data in BigQuery before embedding it in HTML.
+- Pre-aggregate data in BigQuery before embedding it in HTML. Through the MCP, one warehouse result holds at most 5,000 rows.
 - Keep chart series low-cardinality; use Top-K plus "Other" for long tails.
 - Limit line charts to the minimum grain needed for the decision; avoid rendering thousands of points.
 - Limit embedded detail tables to the rows operators need for action. Use BI tools or pagination for large tables.
