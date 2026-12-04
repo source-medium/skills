@@ -22,12 +22,12 @@ source report and the right SourceMedium columns.
 
 | Basis | Shopify Analytics (ShopifyQL `sales`) | SourceMedium `obt_orders` | Align by |
 |---|---|---|---|
-| Timezone | store timezone (Settings > General) | SourceMedium's configured store timezone, baked into `*_local_datetime` | compare the two; if they differ, re-bucket SM by `DATETIME(order_processed_at, '<shopify tz>')` |
+| Timezone | store timezone (`get_shopify_store`, or Settings > General) | SourceMedium's configured store timezone, baked into `*_local_datetime` | compare the two; if they differ, re-bucket SM by `DATETIME(order_processed_at, '<shopify tz>')` |
 | Timestamp | the day the sale happened (equalled the processed date on every live row checked) | `order_processed_at` / `_local_datetime` (not `order_created_at`) | processed on both sides; only the Orders page CSV uses created time |
-| Valid order | includes cancelled orders (gross sale plus an equal `sales_reversals`, net 0, `orders` 1), excludes test orders | `is_order_sm_valid` excludes voided, cancelled, uncollectible, draft, fully refunded, fraud/declined | pull SM unfiltered, classify invalid rows as their own cause |
+| Valid order | includes cancelled orders (gross sale plus an equal `sales_reversals`, net 0, `orders` 1), excludes test orders | `is_order_sm_valid`: a valid sales channel; payment status not voided, cancelled, uncollectible, draft, or refunded; not cancelled for fraud or a declined payment; passes Exclude zero-dollar orders when that is on. Partially refunded orders stay valid, and a Shopify order cancelled without its payment status changing can stay valid | pull SM unfiltered, classify invalid rows as their own cause |
 | Channel scope | every channel; the export is never filtered | `sm_channel` buckets such as `online_dtc`, `retail` (POS), `wholesale`, marketplace values, and the non-sale buckets `draft_orders`, `excluded`, `exchanged` (always invalid) | compare every order; POS matches like any other, the non-sale buckets are classified as `sm-channel` |
-| Currency | store currency (presentment converted) | `order_*` amounts are in the order's own currency (`order_currency_code`) unless the store has currency conversion on: then `is_order_currency_canonicalized` is TRUE and they are in `order_converted_currency_code`, while `order_currency_code` still names the order's currency | compare `order_*` when not converted; when converted, compare `order_original_*` and check `order_original_currency_code` against the export's currency |
-| Refund attribution | `sales_reversals` booked on the refund day; attached to the original `order_id` at order grain | `order_refunds` attached to the original order and its processed day; `latest_order_refund_date` is the date of its latest line refund, in SourceMedium's store timezone | compare at order grain; expect by-day drift |
+| Currency | Shopify store currency (presentment converted; `get_shopify_store` names it) | `order_*` amounts are in the order's own currency (`order_currency_code`) unless reporting-currency conversion is on: then `is_order_currency_canonicalized` is TRUE and they are in the reporting currency, `order_converted_currency_code` (the currency set on the SourceMedium store), while `order_currency_code` still names the order's currency | compare `order_*` when not converted; when converted, compare `order_original_*` and check `order_original_currency_code` against the export's currency. Label an SM amount with the reporting currency only when its row is converted |
+| Refund attribution | `sales_reversals` booked on the refund day; attached to the original `order_id` at order grain | `obt_orders.order_refunds` sits on the original order and its processed day, whenever the refund happened; `latest_order_refund_date` is the date of its latest line refund, in SourceMedium's store timezone. `fct_refunds_processed` and `rpt_executive_summary_daily` count refunds on the day processed, as Shopify does | compare at order grain; expect by-day drift in `obt_orders` |
 | Shipping / tax | `shipping_charges`, `taxes` separate from net | `order_net_shipping`, `order_total_taxes` separate from net | compare net first, then total |
 
 ## Canonical SourceMedium extract
@@ -57,6 +57,8 @@ SELECT
   order_processed_at_local_datetime,   -- SourceMedium store timezone
   FORMAT_TIMESTAMP('%F %T', order_created_at) AS order_created_at,
   FORMAT_TIMESTAMP('%F %T', order_cancelled_at) AS order_cancelled_at,
+  order_cancellation_reason,           -- fraud or declined makes an order invalid
+  order_payment_status,                -- refunded or voided makes an order invalid
   latest_order_refund_date,            -- latest line refund, SourceMedium store timezone
   order_currency_code,
   order_converted_currency_code,
@@ -86,8 +88,8 @@ Rules for this extract:
 
 ### Plan the pages
 
-Count the orders per day first. The count sizes every page and, with direct
-access, `--max-rows`:
+Count the orders per day first. The pages must add up to the count, and with
+direct access it sizes `--max-rows`:
 
 ```sql
 SELECT DATE(order_processed_at_local_datetime) AS day, COUNT(*) AS orders
@@ -101,24 +103,31 @@ ORDER BY day
 
 ### Through the MCP (every plan)
 
-`run_bigquery_sql` returns at most 500 rows and 256 KiB per call, and this
-extract runs to about 650 bytes a row, so one call holds roughly 350 orders.
+A `run_bigquery_sql` result holds up to 5,000 rows and about 150 KB,
+whichever comes first. This extract is wide, so the byte budget ends a page
+long before 5,000 rows. A truncated result carries `next_cursor` when the
+rest can be read.
 
-1. Run the extract once per day of the padded window: replace the `BETWEEN`
-   with `= DATE '<day>'`.
-2. A day with more than 300 orders in the plan, or any page that comes back
-   truncated, is split by hour: add
+1. Run the extract once over the whole padded window.
+2. While a result comes back truncated with a `next_cursor`, send the same
+   SQL (and `source_id`) again with `cursor` set to it. Each call reads the
+   rows after the previous page from the same result, with nothing billed.
+   A cursor works only for the person who ran the query, for about a day,
+   so read every page in one sitting.
+3. A truncated result with no `next_cursor` cannot be read further. Split
+   the window by day (replace the `BETWEEN` with `= DATE '<day>'`), and a day
+   that still truncates by hour: add
    `AND EXTRACT(HOUR FROM order_processed_at_local_datetime) BETWEEN 0 AND 11`,
-   then `BETWEEN 12 AND 23`, and halve again until every page fits.
-3. Check every result before using it: `truncated` must be false, and
-   `returned_rows` must equal `total_rows`. A truncated page is incomplete.
-   Split it and rerun; never write it.
-4. Write every page's rows to `sm_orders.csv`: one header in the extract's
+   then `BETWEEN 12 AND 23`. Read each part to its end.
+4. Check before writing anything: the last page is not truncated, and the
+   `returned_rows` of all pages add up to `total_rows` and to the plan's
+   count. An unfinished result is incomplete; never write it.
+5. Write every page's rows to `sm_orders.csv`: one header in the extract's
    column order, then the rows with their values exactly as returned. The
-   rows across all pages must add up to the plan's count. The comparator
-   refuses a duplicate order id (exit 2), which catches overlapping pages.
+   comparator refuses a duplicate order id (exit 2), which catches
+   overlapping pages.
 
-### With direct warehouse access (Pro)
+### With direct warehouse access (either plan)
 
 Dry-run, then run with `--max-rows` set a little above the plan's total:
 
@@ -171,14 +180,16 @@ comparator with `--shopify-utc-offset` to re-bucket SM days and measure it.
 The offset is fixed, so across a DST change run the comparator once per side
 of the change.
 
-## Raw-table variant (vector 1)
+## Raw-table variant (vector 2)
 
-When Shopify orders already sit in a table in the customer's dedicated
-warehouse (Pro), skip the CSV and do layer 3 in SQL: through
-`run_bigquery_sql` for a dataset in the dedicated project, with `bq` for
-`sm_sources` or another project. Discover the raw table's grain first; raw
-Shopify order tables are usually one row per order with nested line items,
-while some loaders land one row per line item.
+When Shopify orders already sit in a warehouse table the agent can read (a
+raw table selected under Warehouse > Raw data, on any paid plan, or a
+dataset of the customer's own in a dedicated project), skip the CSV and do
+layer 3 in SQL through `run_bigquery_sql`, with the table name
+`search_data_catalog` returned. A table in another project needs `bq`.
+Discover the raw table's grain first; raw Shopify order tables are usually
+one row per order with nested line items, while some loaders land one row
+per line item.
 
 ```sql
 WITH sm AS (
@@ -220,11 +231,23 @@ Run the cardinality check from `sm-bigquery-analyst`'s `CUSTOM_DATA.md` on
 the raw table's `id` before this join; a line-grain raw table must be
 aggregated to order grain first or every SM order fans out.
 
-The query returns one row per order. Through `run_bigquery_sql` (500 rows a
-call), total it by class first by wrapping it in
+The query returns one row per order. Through `run_bigquery_sql`, total it
+by class first by wrapping it in
 `SELECT class, COUNT(*) AS orders, SUM(net_delta) AS net_delta FROM (...) GROUP BY class`,
-then read the order ids one class at a time, leaving out `match`, and split
-any page that comes back truncated.
+then read the order ids one class at a time, leaving out `match`, and follow
+`next_cursor` on any page that comes back truncated.
+
+## The Shopify file each vector gives the comparator
+
+| Vector | `--shopify` input |
+|---|---|
+| 1, SourceMedium MCP | the `run_shopifyql_report` pages written to one CSV and checked against the sales-by-day total (`SHOPIFY_RAW_EXPORT.md`, vector 1) |
+| 2, raw table | none: layer 3 runs in SQL (above) |
+| 3, browser | the exploration's CSV export |
+| 4, human | the exploration's CSV export, or the Orders page CSV |
+
+`list_shopify_orders` and `get_shopify_order` amounts never go to the
+comparator: they are each order's current totals, not what each day booked.
 
 ## Running the comparator
 
@@ -239,30 +262,30 @@ python scripts/sm_reconcile_orders.py \
 
 Useful options:
 
-- `--window START END` — the claimed window, `YYYY-MM-DD`. Rows outside it
+- `--window START END`: the claimed window, `YYYY-MM-DD`. Rows outside it
   on either side are used for matching but excluded from totals; this is how
   padding works. Shopify rows count on their own day, so the Shopify total is
   the figure Shopify shows for the window. Every Shopify row needs a day; an
   invalid date exits 2.
-- `--quoted-shopify-net AMOUNT`, `--quoted-sm-net AMOUNT` — the operator's
+- `--quoted-shopify-net AMOUNT`, `--quoted-sm-net AMOUNT`: the operator's
   figures. The report shows each one's gap to what the inputs reproduce; a
   gap beyond the total tolerance keeps the verdict at `differences-remain`.
-- `--basis all | exclude-pos` — default `all`: every order on both sides.
+- `--basis all | exclude-pos`: default `all`: every order on both sides.
   `exclude-pos` sets SM `retail` rows aside as `channel-basis`, and with the
   Orders-page export its `pos` rows too, so there it reproduces a
   POS-excluded figure. The Analytics export has no channel column: the
   Shopify total keeps POS and the matched POS orders show as
   `channel-basis`, so it does not reproduce a POS-excluded Shopify figure.
   The order-level verdict comes from the default run.
-- `--sm-day local | utc` — which SM timestamp buckets the SM day. Default
+- `--sm-day local | utc`: which SM timestamp buckets the SM day. Default
   `local`.
-- `--shopify-utc-offset -7` — re-bucket SM days from `order_processed_at`
+- `--shopify-utc-offset -7`: re-bucket SM days from `order_processed_at`
   (UTC) into the Shopify store's offset instead of SM's local datetime. Use
   this to test the timezone hypothesis: if `day-shift` collapses to zero,
   that was the cause.
-- `--tolerance-order 0.01` and `--tolerance-total 1.00` — per-order and
+- `--tolerance-order 0.01` and `--tolerance-total 1.00`: per-order and
   total tolerances in currency units.
-- `--out-dir` — writes `matched_deltas.csv`, `shopify_only.csv`,
+- `--out-dir`: writes `matched_deltas.csv`, `shopify_only.csv`,
   `sm_only.csv`, `undated.csv`, and `attribution.csv` next to the report.
 
 ## Reading the output

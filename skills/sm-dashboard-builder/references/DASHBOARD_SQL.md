@@ -18,7 +18,17 @@ Use this reference when planning dashboard data contracts and writing BI-safe SQ
   which becomes the tile's SQL receipt) and `run_bigquery_sql` for custom tiles.
   `query_metrics` refuses cross-table ratios (`underlying_model`
   `Multiple models`, such as CAC and MER); write those tiles' SQL from the
-  catalog row and note why. With direct warehouse access (Pro), `bq` works too.
+  catalog row and note why. `bq` with the person's own Google account works
+  too, on either plan.
+- A warehouse result through the MCP holds at most 5,000 rows and about 150 KB,
+  whichever comes first, then comes back with `truncated: true`. Aggregate or
+  narrow the query; follow `run_bigquery_sql`'s `next_cursor` (send the same
+  SQL with it) only when every row is needed. The billed-bytes cap is 10 GiB
+  per query.
+- A teammate whose data access is limited to selected brands can use
+  `query_metrics` for those stores, but `run_bigquery_sql` answers
+  `QUERY_SCOPE_DENIED`. Build their tiles from catalog metrics, or note the
+  blocker.
 
 ## SQL Contract Per Tile
 
@@ -152,8 +162,13 @@ Executive overview:
 - Breakdown: revenue by `sm_channel` / `sm_sub_channel`
 - Diagnostics: freshness, attribution coverage, valid order counts
 - `rpt_executive_summary_daily` is a convenient daily rollup, but its revenue
-  need not reconcile exactly to `obt_orders`. When a scorecard must match
-  SourceMedium's catalog number, compute it from `obt_orders`.
+  need not reconcile exactly to `obt_orders`. It counts refunds on the day they
+  were processed, as Shopify's sales reports do; `obt_orders` counts them on
+  the order's date, so its recent periods keep changing as refunds arrive. When
+  a scorecard must match the catalog's `order_net_revenue`, compute it from
+  `obt_orders`. The catalog's `*_summary` metrics, such as
+  `order_net_revenue_summary`, follow `rpt_executive_summary_daily`. Say which
+  date basis each tile uses.
 
 Marketing:
 
@@ -168,6 +183,18 @@ Products:
 - Scorecards: product revenue, units sold, gross profit
 - Ranking: top products/SKUs by net revenue or units
 - Diagnostics: missing SKU rate and product cost coverage
+
+Fulfillment and support:
+
+- `rpt_shopify_order_fulfillment`: one row per valid, uncancelled Shopify
+  order with its fulfillment status and first shipment times. Rows exist only
+  for stores whose orders come entirely through SourceMedium's own Shopify
+  connection, so an empty result means the store is not covered.
+- `rpt_fulfillment_backlog_daily` and `rpt_support_backlog_daily`: the open
+  queue counted once a day (UTC) per store, and per help desk for support.
+  A missing day means no count was taken, and history starts on the first day
+  counted. Leave a daily total blank when any store in the range has no count
+  that day, as SourceMedium's Metabase foundation does.
 
 Retention/LTV (cohort table
 `rpt_cohort_ltv_by_first_valid_purchase_attribute_no_product_filters`):

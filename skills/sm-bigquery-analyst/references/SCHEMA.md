@@ -11,27 +11,42 @@ warehouse wins: discover with `dim_data_dictionary` and `INFORMATION_SCHEMA`.
 |---|---|---|
 | Project | The tenant's own project, usually `sm-<something>` | `sourcemedium-bi`, shared by many tenants |
 | Dataset names | `sm_transformed_v2`, `sm_metadata`, ... | `<tenant>_sm_transformed_v2`, `<tenant>_sm_metadata`, ... |
-| Reached through | The SourceMedium MCP (every plan), or directly with workspace members' own Google accounts (direct warehouse access) | The SourceMedium MCP |
-| Customer-owned tables | Datasets that workspace editors and admins create in the same project | Not joinable with SourceMedium data in the warehouse |
+| Reached through | The SourceMedium MCP, or directly with workspace members' own Google accounts (direct warehouse access) | The SourceMedium MCP, or directly with workspace members' own Google accounts: query-only, on the workspace's own datasets |
+| Customer-owned tables | Datasets that workspace editors and admins create in the same project | None: members cannot create datasets in the shared project, so there is no in-warehouse join |
+| Selected raw tables | `sm_sources` | A raw data dataset for the workspace |
+| Finance and payroll raw tables | `sm_restricted` | A restricted dataset for the workspace |
 | Region | US | US |
 
 The project id is not always `sm-<tenant id>`. Read it from the MCP's
 `get_data_context` (or, with direct warehouse access, `scripts/sm_bq_doctor.py`).
+Enterprise has the same warehouse as Pro.
 
 Examples write `` `<project>.<sm_transformed_v2>.obt_orders` ``. Substitute the
 resolved project and dataset names; on the shared warehouse every `<sm_*>`
 dataset carries the tenant prefix.
 
+### A Copy in the Customer's Own Project
+
+On Pro and Enterprise, an Admin can have SourceMedium copy its tables to a
+BigQuery project the customer owns (Warehouse → Destinations). The copy keeps
+SourceMedium's dataset and table names, so a query moves over by changing only
+the project. It holds `sm_transformed_v2`, `sm_metadata`, `sm_sources`, and
+`sm_views`, plus `sm_restricted` if an Admin chooses to copy finance and payroll
+data. `sm_experimental` stays in the SourceMedium warehouse. Each table is
+copied again after it changes. SourceMedium's own warehouse, which the MCP
+reads, stays as it is.
+
 ## Datasets
 
 | Dataset | What's in it | Notes |
 |---------|-------------|-------|
-| `<sm_transformed_v2>` | Core modeled tables: orders, order lines, customers, ads, cohorts, funnel, support, subscriptions | Foundation gets a subset; see below |
+| `<sm_transformed_v2>` | Core modeled tables: orders, order lines, customers, stores, ads and creatives, cohorts, funnel, support, subscriptions, reviews, inventory and operations | Foundation gets a subset; see below |
 | `<sm_metadata>` | `dim_data_dictionary`, `dim_semantic_metric_catalog`, `obt_data_movement_job_logs_v1`; dedicated only: `dim_tenant_custom_objects` | Start every investigation here |
 | `<sm_views>` | `rpt_order_returns_v1`, `rpt_customers_first_and_last_order_summary_v1` | Shared-warehouse tenants also have legacy views here |
-| `<sm_experimental>` | `obt_purchase_journeys_with_mta_models`; dedicated only: `rpt_ad_attribution_performance_daily` | Multi-touch attribution; use only when asked |
+| `<sm_experimental>` | `obt_purchase_journeys_with_mta_models`; dedicated only: `rpt_ad_attribution_performance_daily` | Multi-touch attribution; use only when asked. Not copied to a customer's own project |
 | `sm_utils` | `dim_dates`, `currency_conversion_rates_daily`, `geo_countries` | Unprefixed on both layouts |
-| `sm_sources` | Raw source tables the customer selected, personal-data columns withheld | Dedicated only, and not reachable through the MCP: needs direct warehouse access |
+| `sm_sources` | Raw source tables the customer selected under Warehouse → Raw data, as extracted, not reconciled to reporting | Raw data is on every paid plan. Pro: `sm_sources` in the project. Foundation: a dataset for the workspace in the shared project. Members' agents read each selected table by name once delivered; nothing else in the dataset is readable through the MCP |
+| `sm_restricted` | Raw tables from finance and payroll connectors: QuickBooks Online, Wave, Bill.com, Brex, Rippling, Gusto | Pro: `sm_restricted` in the project. Foundation: a restricted dataset for the workspace. Only Admins and the teammates an Admin allows can read it, in BigQuery or through their agents |
 
 ## Tables Only on the Dedicated Warehouse (Pro)
 
@@ -53,7 +68,7 @@ ground. `dim_product_variants` exists on both.
 | `obt_order_lines` | 1 row per order line | `sm_order_line_key` | Product and SKU performance, margins, line-level subscription |
 | `obt_customers` | 1 row per customer per store and source system | `sm_customer_key` | Acquisition, retention, subscription status |
 | `rpt_executive_summary_daily` | 1 row per store, `sm_channel`, `sm_sub_channel`, date | composite | Daily KPI rollups, targets. Customer counts are allocated across channels |
-| `rpt_ad_performance_daily` | Ad-level rows per day, **not unique**: sub-ad breakdowns repeat a store, source, channel, date, and `ad_id`, and `ad_id` can be NULL | none | Spend, impressions, clicks, platform-reported conversions and revenue. Always aggregate |
+| `rpt_ad_performance_daily` | Ad-level rows per day, **not unique**: sub-ad breakdowns repeat a store, source, channel, date, and `ad_id`, and `ad_id` can be NULL | none | Spend, impressions, clicks, platform-reported conversions and revenue, plus `ad_creative_*` columns describing each ad's creative. Always aggregate |
 | `rpt_cohort_ltv_by_first_valid_purchase_attribute_no_product_filters` | 1 row per store, `sm_channel`, `sm_order_line_type`, `acquisition_order_filter_dimension`, dimension value, `cohort_month`, `months_since_first_order` | `cohort_filter_name_filter_value_month_id` | Cohort LTV and retention; see the cohort rules in `ANALYSIS_SEMANTICS.md` |
 | `dim_product_variants` | 1 row per product variant | | SKU and variant attributes |
 
@@ -61,17 +76,30 @@ The cohort table is the only delivered `rpt_cohort_ltv_*` table.
 
 ## Other Analysis Tables
 
-Confirm a table has data in `dim_data_dictionary` before relying on it.
+Confirm a table has data in `dim_data_dictionary` before relying on it. Rules
+for reading the inventory, operations, and review tables are in
+`ANALYSIS_SEMANTICS.md`.
 
 | Table | Use |
 |-------|-----|
+| `dim_stores` | One row per active store: name, brand, website, logo, `store_currency_code`, timezone. Join on `sm_store_id` to name or group stores |
+| `fct_order_classification_matches` | Which rule set an order's channel, sub-channel, and order type, under the current rules. Joining all of its rows to orders multiplies them |
 | `obt_funnel_event_history` | Event-level funnel, session, page, and attribution-signal analysis |
 | `rpt_funnel_events_performance_hourly` | Aggregated funnel and event monitoring |
 | `fct_order_attribution_signals` | Order attribution signals and fallback-signal coverage |
+| `rpt_ad_creative_assets` | Every creative asset of every ad, one row per asset, as it is now (not dated). Joins `rpt_ad_performance_daily` on `sm_store_id`, `source_system`, `ad_id` |
 | `obt_affiliate_conversions` | Affiliate conversions |
+| `obt_reviews` | Product reviews from Judge.me, one row per review, with rating, storefront status, product, customer, and the reviewer's prior order |
 | `obt_customer_support_tickets`, `obt_customer_support_ticket_messages`, `obt_customer_support_teams` | Support ticket volume, lifecycle, messages, teams |
-| `obt_inventory_positions` | Current inventory positions and SKU coverage |
-| `fct_returns`, `fct_refunds_processed` | Returns and refunds; do not count return rows as orders |
+| `rpt_support_backlog_daily` | Open support tickets counted once a day, per store and help desk |
+| `obt_inventory_positions` | Current inventory by product, variant, SKU, location, and source system (Shopify, Amazon, GoodDay, Pipe17). Not a movement ledger |
+| `obt_purchase_order_lines` | Current purchase-order lines from GoodDay or Pipe17: ordered, received, and open units, landed cost, inbound dates |
+| `rpt_shopify_order_fulfillment` | Fulfillment status of each valid, uncancelled Shopify order, with first shipment and delivery times |
+| `rpt_fulfillment_backlog_daily` | Shopify orders waiting to ship, counted once a day per store |
+| `obt_shipments` | One row per shipped Shopify parcel: carrier, tracking, leg durations, and warehouse hand-off times when matched |
+| `obt_return_inspections` | Warehouse return lines from Two Boxes: return reasons, grading disposition, turnaround |
+| `fct_returns`, `fct_refunds_processed` | Returns and refunds; do not count return rows as orders. `fct_refunds_processed` dates each refund line by when it was processed (`refunded_at_local_datetime`) |
+| `dim_outbound_messages` | Current message definitions across messaging providers. Rows are definitions, not delivered messages |
 | `rpt_outbound_message_performance_daily` | Email, SMS, and push campaign and flow performance |
 | `obt_subscriptions`, `obt_subscription_charges`, `rpt_subscriptions_performance_daily`, `rpt_subscription_signup_cohort_retention` | Subscriptions (dedicated only) |
 | `obt_media_mix_performance`, `rpt_media_mix_channel_daily` | Media mix (dedicated only) |
@@ -100,12 +128,15 @@ with equality to the unprefixed name.
 | `sm_customer_key` | Customer surrogate key: a hash of store, source system, and platform customer id. The same person on two platforms has two keys. Guest checkouts with no `customer_id` collapse into one key per store and source |
 | `customer_id` | The platform's customer id; NULL for guest checkouts |
 | `customer_email_hashed` | `TO_BASE64(SHA256(LOWER(TRIM(email))))`: base64, not hex |
-| `is_order_sm_valid` | Valid-order flag. False for voided, cancelled, uncollectible, draft, and fully refunded orders, and for any `sm_channel` other than `online_dtc`, `amazon`, `tiktok_shop`, `retail`, `wholesale`. See `ANALYSIS_SEMANTICS.md` |
+| `is_order_sm_valid` | Valid-order flag. False when the payment status is missing, voided, cancelled, uncollectible, draft, or refunded (fully refunded), when the order was cancelled for fraud or a declined payment (even if still marked paid), and for any `sm_channel` other than `online_dtc`, `amazon`, `tiktok_shop`, `retail`, `wholesale`. See `ANALYSIS_SEMANTICS.md` |
+| `is_pending` | On `obt_orders`: an Amazon or Medusa order with no settled order lines yet |
 | `sm_valid_order_index`, `sm_valid_order_sequence` | Position among a customer's valid orders (`1st_order`, `repeat_order`); NULL on invalid orders. Use these for new vs repeat |
 | `order_sequence` | Position among all of a customer's orders, valid or not. Not the new-customer definition |
 | `sm_channel` | Sales channel; values in `ANALYSIS_SEMANTICS.md` |
 | `order_processed_at_local_datetime` | Store-local order date for reporting |
 | `customer_first_order_id`, `customer_last_order_id` | On `obt_customers`; computed over all orders, not valid orders only |
+| `order_currency_code` | The currency the order was placed in. Standard money fields can be in the reporting currency instead; see `ANALYSIS_SEMANTICS.md` |
+| `order_converted_currency_code`, `is_order_currency_canonicalized` | The reporting currency, and whether this row's standard money fields use converted values |
 
 ## Date and Time
 
@@ -115,6 +146,9 @@ with equality to the unprefixed name.
   A raw DATETIME compared to a DATE is allowed but reads the DATE as midnight, so
   an end bound silently drops the last day. A TIMESTAMP compared to a DATE is a
   type error.
+- `rpt_fulfillment_backlog_daily` and `rpt_support_backlog_daily` are daily
+  counts on a UTC `snapshot_date`. A missing day means no count was taken, and
+  history starts on the first day the table was counted for the store.
 - Catalog order metrics date by
   `DATE(COALESCE(order_processed_at_local_datetime, order_created_at_local_datetime))`
   (the metric's `metric_time_expression`). Valid orders carry a processed time,
@@ -172,5 +206,12 @@ exist on `fct_order_attribution_signals`.
 | Ad Performance Table | https://docs.sourcemedium.com/data-activation/data-tables/sm_transformed_v2/rpt_ad_performance_daily |
 | Data Dictionary | https://docs.sourcemedium.com/data-activation/data-tables/sm_metadata/dim_data_dictionary |
 | Metric Catalog | https://docs.sourcemedium.com/data-activation/data-tables/sm_metadata/dim_semantic_metric_catalog |
+| Valid orders | https://docs.sourcemedium.com/help-center/core-concepts/data-definitions/is-order-sm-valid |
+| Refund logic | https://docs.sourcemedium.com/help-center/core-concepts/data-definitions/refund-logic |
+| Reporting currency | https://docs.sourcemedium.com/help-center/core-concepts/data-definitions/reporting-currency |
+| Raw data | https://docs.sourcemedium.com/data-activation/managed-data-warehouse/raw-data |
+| Copy to your own BigQuery | https://docs.sourcemedium.com/data-activation/managed-data-warehouse/destinations |
 | MCP connection | https://docs.sourcemedium.com/ai-analyst/connect-an-ai-assistant |
+| MCP tools | https://docs.sourcemedium.com/ai-analyst/mcp-tools |
+| Teammate data access | https://docs.sourcemedium.com/ai-analyst/member-data-access |
 | MTA Overview | https://docs.sourcemedium.com/mta/mta-overview |

@@ -13,6 +13,9 @@ SourceMedium result differs from another tool. Tables and columns are in
 - Use `dim_*` and `fct_*` tables (mostly dedicated-warehouse only) for lower-grain
   debugging and joins the OBTs do not expose.
 - Use `<sm_experimental>` only for multi-touch attribution and purchase journeys.
+- Use the live Shopify and Meta MCP tools only for current provider state or a
+  field the warehouse lacks. Their numbers follow the provider's definitions,
+  not SourceMedium's (`MCP.md`).
 
 ## Metric Resolution
 
@@ -24,7 +27,8 @@ When `query_metrics` refuses a metric, compute it with SQL from the catalog row
 and say why in the notes. It compiles one table per call, so it refuses every
 cross-table ratio (`underlying_model` is `Multiple models`: CAC, MER, and the
 new-customer MER and conversion rate); rebuild those as below, or as in
-`QUERY_PATTERNS.md`.
+`QUERY_PATTERNS.md`. It also refuses formulas it cannot parse and filters it
+cannot resolve.
 
 Reading the catalog:
 
@@ -78,21 +82,41 @@ Confirm against the catalog; these are the definitions it carries today.
 | MER / ROAS | `order_net_revenue` (orders) / `total_ad_spend` (ads), each aggregated separately, then divided |
 | CAC | `total_ad_spend` / `new_customer_order_count` (first valid orders in those three channels). The catalog's `cpa` row divides by `new_customers` instead |
 | platform ROAS | `SUM(ad_platform_reported_revenue) / SUM(ad_spend)`: what the ad platform claims, not order revenue |
+| demand revenue | `order_net_revenue_before_refunds`: gross revenue minus discounts, before refunds |
+| sales-report revenue (sales on the order date, refunds on the day processed) | The `rpt_executive_summary_daily` metrics `order_gross_revenue_summary`, `order_discounts_summary`, `order_gross_revenue_after_discounts_summary`, `order_refunds_summary`, `order_net_revenue_summary` |
 
 `rpt_executive_summary_daily` carries revenue and spend side by side and is a
-convenient rollup, but its revenue need not reconcile exactly to `obt_orders`.
+convenient rollup, but its revenue need not reconcile exactly to `obt_orders`:
+
+- It keeps every delivered channel as its own rows, including `excluded`,
+  `draft_orders`, `exchanged`, and the `*_via_shopify` channels. An unfiltered
+  sum includes them all, so choose the channels.
+- Its `order_refunds` are the refunds processed that day, and its
+  `order_net_revenue` puts sales on the order date and refunds on the refund
+  date. `obt_orders` puts every refund on its order's date.
+- Its `order_discounts` leave out shipping discounts, which
+  `order_net_shipping_revenue` already nets. That includes Amazon rows.
+
 Use the catalog definition when the number must match SourceMedium reporting.
 
 ## Revenue, Refunds, and Valid Orders
 
 - Start order analysis from `is_order_sm_valid = TRUE`; without it totals will
-  not match any SourceMedium surface. It is false for orders with a voided,
-  cancelled, uncollectible, draft, or fully **refunded** financial status, an
-  invalid-payment cancellation, or excluded zero-value sales, and for every
-  order whose `sm_channel` is not `online_dtc`, `amazon`, `tiktok_shop`,
-  `retail`, or `wholesale`. So valid-order totals leave out fully refunded
-  orders: a refund rate on valid orders covers partial refunds only, and the
-  other channels return nothing once the flag is applied.
+  not match any SourceMedium surface. It is false for orders with a missing,
+  voided, cancelled, uncollectible, draft, or fully **refunded** payment status,
+  orders cancelled for fraud or a declined payment (even if still marked paid),
+  or excluded zero-value sales, and for every order whose `sm_channel` is not
+  `online_dtc`, `amazon`, `tiktok_shop`, `retail`, or `wholesale`. So
+  valid-order totals leave out fully refunded orders, and the other channels
+  return nothing once the flag is applied.
+- Some orders stay valid that a reader may expect to drop: unpaid or
+  payment-due orders, partially refunded orders, Shopify orders cancelled
+  without a change of payment status, and refunded Amazon orders, whose payment
+  status stays `paid`.
+- Amazon's most recent orders appear before they settle, with
+  `is_pending = TRUE`. Once its items arrive, a pending order counts as valid on
+  estimated revenue. A cancelled order, an order whose items have not arrived,
+  and an order whose currency Amazon has not reported yet stay invalid.
 - `order_gross_revenue`: line price times quantity, excluding gift cards.
 - `order_discounts` and `order_refunds` are stored as **negative** numbers (or 0).
 - `order_net_revenue_before_refunds = order_gross_revenue + order_discounts`.
@@ -102,6 +126,43 @@ Use the catalog definition when the number must match SourceMedium reporting.
   shipping taxes. Duties are separate (`order_net_duties`) and not included.
 - Present refunds as positive amounts with `ABS(SUM(order_refunds))`; keep the
   raw sign when reconciling net revenue.
+
+### Refund Dates and Refund Rates
+
+- The refund fields on `obt_orders` sit on the order's row, whenever the refund
+  happened. Grouped by order date, each refund counts on the day its order was
+  placed, so last month's figures keep changing as refunds arrive.
+- To count refunds on the day they were processed, as Shopify's sales reports
+  do, use `fct_refunds_processed` (one row per refund line, dated by
+  `refunded_at_local_datetime`) or `rpt_executive_summary_daily`.
+- Because fully refunded orders are not valid, a refund rate on valid orders
+  counts partial refunds only. To include full refunds, add the orders with
+  `order_payment_status = 'refunded'`, no `order_cancelled_at`, and a valid
+  `sm_channel` (`QUERY_PATTERNS.md`). Say which rate you report.
+- On Shopify, an exchange that moves no money books as refunding nothing when
+  the order refunded no money at all and no other refund on it pays out more
+  than the items it lists: the item's revenue and tax stay on the order. A
+  return paid as an app's own store credit books the same way. If the money
+  comes back in a separate refund on the same order, the refunds together book
+  the item, its tax, and its shipping as refunded, even when no payment was
+  collected. A kept return fee makes `order_refunds` smaller by the amount
+  kept.
+
+### Currency
+
+- The reporting currency is the store's currency (`dim_stores.store_currency_code`).
+  When reporting-currency conversion is on, standard money fields such as
+  `order_net_revenue` hold converted values; `is_order_currency_canonicalized`
+  says whether a row's do, and `order_converted_currency_code` names the
+  currency. `order_currency_code` stays the currency the order was placed in.
+- Label a money figure with the reporting currency only when it was converted.
+  Reconcile against the source with the `order_original_*` fields.
+- Never add amounts across currencies. Advertising sources outside
+  SourceMedium's conversion list stay in their account currency, so a total
+  across channels or ad platforms can mix currencies.
+- Costs entered through configuration (product, shipping, and fulfillment
+  costs, processing fees) stay in the currency they were entered in, so profit
+  is in the reporting currency only if those costs were entered in it.
 
 ## New vs Repeat Customers
 
@@ -210,6 +271,43 @@ valid orders, `sm_valid_order_index = 1` as the anchor, `customer_id IS NOT NULL
 to exclude guests. Expect small differences from the cohort table, which assigns
 one cohort per customer per channel.
 
+## Inventory, Operations, and Reviews
+
+- `obt_inventory_positions` is current state, not a movement ledger. Never sum
+  across `source_system`: Amazon, GoodDay, and Pipe17 rows always have
+  `is_inventory_default_total_eligible = FALSE`, so they do not double-count
+  against Shopify. For Shopify totals start with
+  `is_inventory_default_total_eligible = TRUE`; if that drops every Shopify row
+  (SourceMedium cannot tell which locations are physical on some connections),
+  use `is_inventory_quantity_eligible = TRUE`. For GoodDay, Pipe17, or Amazon
+  inventory, filter that `source_system`. `inventory_quantity_available` is the
+  field for most questions; a negative value is oversold or backordered.
+- `obt_purchase_order_lines`: a purchase order kept in both GoodDay and Pipe17
+  appears once per system, so filter one `source_system` before summing
+  `ordered_units`, `received_units`, `open_units`, or `extended_landed_cost`.
+  `landed_cost_per_unit` is NULL when any input is missing, which includes
+  every Pipe17 line. Costs are in `currency_code`; group by it before summing.
+  Its `sku` keeps the source's casing, so join `obt_inventory_positions` on
+  `LOWER(TRIM(po.sku)) = inv.sku` and `sm_store_id`.
+- `rpt_shopify_order_fulfillment`, `rpt_fulfillment_backlog_daily`, and
+  `obt_shipments` cover only Shopify stores whose orders come entirely through
+  SourceMedium's own Shopify connection. An empty result means the store is not
+  covered, not that every order shipped. A NULL `fulfillable_quantity` is
+  unknown, not zero. In `obt_shipments`, filter `is_order_sm_valid = TRUE` to
+  match order metrics, and leave a buffer before comparing recent weeks: their
+  slower parcels have not delivered yet.
+- `rpt_fulfillment_backlog_daily` and `rpt_support_backlog_daily` count a queue
+  once a day. Zero is a clear queue. A missing day means no count was taken,
+  and past days cannot be counted after the fact.
+- `obt_return_inspections` is the warehouse's side of returns (Two Boxes); the
+  customer-facing return requests, refunds, and exchanges are in `fct_returns`.
+  Filter `is_line_item_archived = FALSE`.
+- `obt_reviews`: `is_review_published` is true for published reviews, false for
+  unpublished ones, and NULL for pending ones. Filter on it to count the reviews
+  shown on the storefront, as the average review rating metric does.
+  `reviewer_latest_product_order_key` is evidence of a purchase, not
+  necessarily the order the review is about.
+
 ## Data Health Before Conclusions
 
 Run a diagnostic before answering a surprising result:
@@ -221,5 +319,8 @@ Run a diagnostic before answering a surprising result:
 - Date coverage, and the local datetime column used.
 - The catalog definition and filter for every named metric.
 
-If the SourceMedium MCP is connected, `get_account_health` reports connection and
-pipeline problems in the customer's own vocabulary.
+If the SourceMedium MCP is connected, `get_account_health` reports each
+connection's status, freshness, open incidents, and who fixes them (the
+customer, the provider, or SourceMedium), in the customer's own vocabulary. It
+covers data flow, not ad performance. A connected source is not proof that its
+data has arrived; check both.

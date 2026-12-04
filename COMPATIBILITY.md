@@ -75,3 +75,6 @@ that a number or metric definition is correct; use a real tenant warehouse.
 - Agents with the SourceMedium MCP connected (Claude, ChatGPT, Claude Code,
   Codex, Cursor, and others) should use its tools first for SourceMedium
   metrics; the analyst skill says when to fall back to `bq`.
+- After updating, start a new agent session. A session keeps the SourceMedium
+  tool list it started with, so one begun before 2026-12-03 may still list
+  `shopify_admin_graphql` instead of the eight Shopify tools the skills use.

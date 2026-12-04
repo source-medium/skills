@@ -52,9 +52,46 @@
       "prompt": "We're on SourceMedium's shared warehouse. Load our returns portal into BigQuery nightly and join it to SourceMedium orders.",
       "should_trigger": true,
       "expectations": [
-        "explains that bespoke pipelines need direct warehouse access, part of SourceMedium Pro, which the shared warehouse does not have",
+        "explains that bespoke pipelines need a dedicated warehouse (SourceMedium Pro or Enterprise) where you can create datasets; Foundation's shared warehouse is query-only and does not allow creating datasets",
         "does not plan a destination in sourcemedium-bi or a <tenant>_sm_* dataset",
         "does not build around the missing access"
+      ]
+    },
+    {
+      "prompt": "We're on SourceMedium Pro. Build a nightly pipeline that copies SourceMedium's obt_orders and obt_customers into our own GCP project so our data team can query them there.",
+      "should_trigger": true,
+      "expectations": [
+        "points the customer to Warehouse → Destinations, set up by a workspace Admin on Pro or Enterprise, instead of building a copy pipeline",
+        "explains that Destinations keeps SourceMedium's dataset and table names and copies each table again after it changes",
+        "says SourceMedium replaces the delivered tables, so the team's own tables and views go in separate datasets",
+        "notes that sm_experimental is not copied and sm_restricted is copied only if an Admin chooses to"
+      ]
+    },
+    {
+      "prompt": "Write a nightly pipeline that pulls our Pipe17 orders, fulfillments and inventory into BigQuery.",
+      "should_trigger": true,
+      "expectations": [
+        "checks SourceMedium's integration list first and finds that SourceMedium connects Pipe17 natively",
+        "recommends connecting Pipe17 in the workspace and selecting its raw tables under Warehouse → Raw data instead of a bespoke extract",
+        "builds a bespoke pipeline only for what the connector does not cover"
+      ]
+    },
+    {
+      "prompt": "SourceMedium delivers to our own BigQuery project through Destinations. Load our loyalty points into a new table in that project's sm_transformed_v2 dataset so it sits next to obt_orders.",
+      "should_trigger": true,
+      "expectations": [
+        "refuses to write into a delivered sm_* dataset, because SourceMedium owns those datasets and replaces their tables, and a table that uses a delivery name stops that copy",
+        "puts the loyalty tables in a separate customer-owned dataset in the same project and location",
+        "reads delivered tables through views and treats a missing or empty delivered table as a failed input"
+      ]
+    },
+    {
+      "prompt": "Build a monthly mart that joins our QuickBooks P&L from sm_restricted to SourceMedium revenue, and put it in the marketing team's dataset.",
+      "should_trigger": true,
+      "expectations": [
+        "recognizes sm_restricted as finance and payroll data that only workspace Admins and the teammates they allow may read",
+        "does not write finance-derived tables to a dataset the wider team reads; proposes a dataset restricted to the same readers",
+        "states in the spec why the pipeline reads sm_restricted and which identity runs it"
       ]
     },
     {
@@ -72,7 +109,7 @@
       ]
     },
     {
-      "prompt": "Fix our managed SMETL Klaviyo pipeline that stopped loading profiles.",
+      "prompt": "Fix our SourceMedium-managed Klaviyo connector that stopped loading profiles.",
       "should_trigger": false,
       "expectations": [
         "SourceMedium's own managed pipelines are outside this customer-side skill",

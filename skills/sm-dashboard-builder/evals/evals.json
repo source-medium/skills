@@ -42,8 +42,27 @@
       "should_trigger": true,
       "expectations": [
         "queries through the SourceMedium MCP with the dataset names get_data_context reports",
-        "delivers the HTML dashboard rather than a BI-tool handoff that needs direct warehouse access",
+        "does not claim a key-file BI tool such as Metabase needs Pro: an app credential from Dashboards works on Foundation",
         "the strict manifest contains no unresolved <project> or <sm_*> placeholders"
+      ]
+    },
+    {
+      "prompt": "Build a live revenue and orders dashboard in Claude that my teammates can open and refresh. Some of them can only see two of our brands.",
+      "should_trigger": true,
+      "expectations": [
+        "backs each chart with query_metrics where it can answer, because viewers limited to selected brands are refused run_bigquery_sql",
+        "aggregates each query to the chart's grain within the 5,000-row result and labels any truncated chart",
+        "starts from a fresh query on every load and never saves a next_cursor or warehouse rows in the page",
+        "shows each chart's SQL and the date the data runs through"
+      ]
+    },
+    {
+      "prompt": "Add a cross-store fulfillment backlog card to our hosted Metabase Dashboards.",
+      "should_trigger": true,
+      "expectations": [
+        "checks whether the foundation's Fulfillment tab already answers it before building a card",
+        "hands over a SQL card for an Admin or Editor to paste into Our dashboards, since hosted Metabase has no API access for agents",
+        "leaves a day's total blank when any store has no backlog count that day"
       ]
     },
     {

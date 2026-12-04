@@ -2,6 +2,103 @@
 
 ## Unreleased
 
+### Platform update, December 2026
+
+All four skills follow the SourceMedium MCP and warehouse as of 2026-12-04.
+Shared across them:
+
+- A warehouse result through the MCP holds up to 5,000 rows and about 150 KB
+  (was 500 rows and 256 KiB). A truncated `run_bigquery_sql` result pages with
+  `next_cursor`, followed only when every row is needed.
+- Eight fixed, read-only Shopify tools (`get_shopify_store`,
+  `list_shopify_products`, `list_shopify_product_variants`,
+  `list_shopify_collections`, `list_shopify_inventory_levels`,
+  `list_shopify_orders`, `get_shopify_order`, `run_shopifyql_report`) replace
+  `shopify_admin_graphql`. Their numbers follow Shopify's definitions, not
+  SourceMedium's.
+- Your own Google account reaches the warehouse on every plan, through
+  workspace membership: read-only on your workspace's datasets in the shared
+  project on Foundation, your dedicated project on Pro and Enterprise. Joins to
+  your own warehouse tables and bespoke pipelines still need Pro.
+- Teammates an Admin limits to selected brands, and store-scoped agency
+  grants, get `QUERY_SCOPE_DENIED` from `run_bigquery_sql`; `query_metrics`
+  still answers for their stores. Finance and payroll raw tables live in
+  `sm_restricted`, for Admins and the teammates they allow.
+- Looker Studio is called by its current name, Data Studio. No em dashes.
+
+### `sm-bigquery-analyst` 2.1
+
+- Lists every MCP tool, says when the live Shopify and Meta tools fit, and adds
+  `references/MCP.md`: each tool, calling order, limits and paging, catalog
+  coverage, organization notes, access scope, and error codes.
+- Covers `context.human` organization notes, `queryable: false` tables,
+  `request_id`, and what `get_account_health` reports. Selected raw tables are
+  readable by name through the MCP on every paid plan.
+- Documents the scripts on the shared layout (`--project sourcemedium-bi`,
+  `--tenant`).
+- Schema and semantics: `dim_stores`, `obt_reviews`, `rpt_ad_creative_assets`,
+  purchase order lines, shipments, fulfillment and support backlogs, and return
+  inspections; `is_order_sm_valid` edge cases and Amazon pending orders; refund
+  dates and a refund rate that counts full refunds; how exchanges book;
+  reporting versus order currency; `rpt_executive_summary_daily` channels and
+  refund dates; Demand revenue and the `*_summary` sales-report metrics.
+- New evals for live Shopify routing, ShopifyQL versus `query_metrics`,
+  `next_cursor`, `QUERY_SCOPE_DENIED`, conflicting notes, refund dates, and
+  inventory totals.
+
+### `sm-dashboard-builder` 1.2
+
+- Covers a live dashboard saved in Claude or ChatGPT, which refreshes through
+  each viewer's own SourceMedium connection: charts use `query_metrics`
+  whenever it can answer, so teammates limited to selected brands still get
+  data; queries aggregate to the chart's grain; truncated charts are labeled;
+  and the page never saves warehouse rows or a `next_cursor`. Claude's live
+  sharing is flagged, because its viewers are not limited to what they could
+  see themselves.
+- Metabase and other BI tools that take a service account key connect with an
+  app credential from Dashboards on Foundation or Pro.
+- Metabase handoffs check SourceMedium's foundation dashboards first, and
+  describe Metabase Dashboards (hosted for every active workspace, no API
+  access for agents, asleep after two days unused) and your own Metabase with
+  the public template.
+- Adds fulfillment and support backlog tiles, the refund date basis of
+  `rpt_executive_summary_daily` and `obt_orders`, and comparisons for a period
+  still in progress.
+
+### `sm-pipeline-builder` 1.2
+
+- Checks for a native path before building: a source SourceMedium already
+  connects is connected in the workspace and its tables picked under
+  Warehouse > Raw data, and a customer who only wants SourceMedium's tables in
+  their own BigQuery is sent to Warehouse > Destinations (Pro and Enterprise).
+- Pipelines beside Destinations copies never write into the delivered `sm_*`
+  datasets: SourceMedium replaces those tables, applies schema changes without
+  approval and removes anything added. Custom tables go in separate datasets
+  and read delivered tables through views; a missing or empty delivered table
+  is a failed input.
+- Finance and payroll tables in `sm_restricted` stay with Admins and the
+  teammates they allow: a pipeline reads them only with a stated reason and
+  writes derived tables only to a dataset restricted to the same readers.
+- New evals for Destinations, native connectors, delivered datasets and
+  restricted data.
+
+### `sm-data-validation` 0.2
+
+- Reads Shopify through the SourceMedium MCP on every plan, now the first
+  acquisition vector: `run_shopifyql_report` runs the sales-by-order query on
+  Shopify Analytics, paged with `LIMIT` and `OFFSET` and checked against the
+  sales-by-day total. It needs the store's `read_reports` permission, which a
+  store connected before November 2026 gains by reconnecting Shopify.
+  `get_shopify_order` and `list_shopify_orders` explain residual orders. A
+  refused Shopify tool is reported, with the other vectors offered.
+- The SourceMedium extract follows `next_cursor` instead of pulling one day
+  per page. Raw Shopify tables are a vector on every paid plan.
+- The cause ladder follows SourceMedium's current definitions: refund dates
+  (`fct_refunds_processed`, `rpt_executive_summary_daily`), exchanges that
+  moved no money, kept refund amounts, split refunds, the `is_order_sm_valid`
+  rules including cancelled orders that stay valid, `excluded` rows in the
+  Executive Summary, reporting-currency labels, and Amazon discounts.
+
 ### `sm-bigquery-analyst`
 
 - Discovery guidance follows the tools the connection lists: SourceMedium's

@@ -1,4 +1,4 @@
-# skills — task runner
+# skills: task runner
 
 # The QA validates YAML and runs the pipeline skill's validator, and both need
 # PyYAML. uv supplies it, so a recipe never depends on which packages the

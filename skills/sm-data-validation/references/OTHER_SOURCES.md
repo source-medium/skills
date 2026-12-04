@@ -5,12 +5,12 @@ align the basis, acquire raw rows at the lowest grain the source exposes,
 extract SM at the same grain, match, attribute. What changes is which raw
 report to pull, which SM table to extract, the match key, and the rungs that
 usually win. This file is the routing table; Shopify is the only source with
-a shipped comparator in v0.1, so for the rest the matching step is SQL or a
+a shipped comparator, so for the rest the matching step is SQL or a
 spreadsheet join, documented with the same output contract.
 
 ## Ad platforms
 
-| Source | Raw report (vector 2 or 3) | SM table | Compare at | Rungs that usually win |
+| Source | Raw report (vector 3 or 4) | SM table | Compare at | Rungs that usually win |
 |---|---|---|---|---|
 | Meta Ads | Ads Manager → Reports → export at **ad** level by **day**, with the account's timezone and attribution setting shown; or the MCP's `meta_ads_query` with resource `insights` | `rpt_ad_performance_daily` filtered to Meta's `source_system` | `date` × `ad_id`, after summing SM rows | account timezone vs SM store timezone; attribution window (7-day click / 1-day view) for conversions; platform restatements of recent days; spend currency |
 | Google Ads | Reports → predefined "Ad" report by day, or Campaign report by day | same table, Google's `source_system` | `date` × `ad_id` or `date` × `ad_campaign_id`, after summing SM rows | account timezone; conversion lag (conversions restate for up to 30 days); micros vs currency units |
@@ -29,7 +29,7 @@ within an agreed window with the attribution setting named.
 
 | Claim | Raw report | SM table | Key | Rungs |
 |---|---|---|---|---|
-| Orders / sales | Seller Central → Reports → Business Reports → Detail Page Sales and Traffic by Date, or the All Orders report (Fulfillment) | `obt_orders` with Amazon `source_system` | `order_id` (Amazon order id) | purchase date vs ship date; marketplace timezone (reports are per marketplace); pending vs shipped status; FBA vs MFN |
+| Orders / sales | Seller Central → Reports → Business Reports → Detail Page Sales and Traffic by Date, or the All Orders report (Fulfillment) | `obt_orders` with Amazon `source_system` | `order_id` (Amazon order id) | purchase date vs ship date; marketplace timezone (reports are per marketplace); pending vs shipped status (recent unsettled orders carry `is_pending = TRUE` and, once their items arrive, count as valid on estimated revenue until settled data replaces it); FBA vs MFN; `rpt_executive_summary_daily` counts product discounts only, shipping discounts netting in `order_net_shipping_revenue` |
 | Inventory | Active Listings report, pulled the same day | `obt_inventory_positions` with Amazon's `source_system`: current state only, no history | `sku` × `inventory_location_id`, after summing SM rows | snapshot timing (`inventory_snapshot_at`); a report pulled on another day cannot match |
 | Ads | Advertising console → Sponsored Products/Brands/Display reports by day | `rpt_ad_performance_daily` | `date` × `ad_campaign_id`, after summing SM rows | report timezone per marketplace; 14-day attribution; restatements |
 
@@ -76,7 +76,7 @@ When a source becomes common enough to deserve a comparator, add to this
 skill:
 
 1. A `references/<SOURCE>_RAW_EXPORT.md` with the report, its semantics, the
-   field map to SM columns, and the vector 2 and 3 procedures.
+   field map to SM columns, and the vector 3 and 4 procedures.
 2. A query file under `assets/` for the raw side where the source has a
    query language or saved-report definition.
 3. Fixtures and a QA case in `scripts/qa_sm_data_validation_skill.py`.

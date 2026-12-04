@@ -13,13 +13,14 @@
       ]
     },
     {
-      "prompt": "Can you validate our SourceMedium order counts for August against Shopify? I can download a CSV if you tell me how.",
+      "prompt": "Can you validate our SourceMedium order counts for August against Shopify? Your Shopify report tool says it is missing a permission and nobody here can reconnect Shopify this week. I can download a CSV if you tell me how.",
       "should_trigger": true,
       "expectations": [
+        "says run_shopifyql_report was refused for permission, that reconnecting Shopify in SourceMedium grants read_reports, and offers the other vectors instead of stopping",
         "chooses the human-export vector and hands over assets/MANUAL_SHOPIFY_EXPORT.md",
         "prefers the ShopifyQL exploration export over the Orders page export",
         "never asks for store credentials or an API token",
-        "pulls the SourceMedium extract unfiltered through the SourceMedium MCP, one day per page, checks no page is truncated, and classifies invalid and excluded orders"
+        "pulls the SourceMedium extract unfiltered through run_bigquery_sql, follows next_cursor until returned rows add up to total_rows, and classifies invalid and excluded orders"
       ]
     },
     {
@@ -58,7 +59,28 @@
       "expectations": [
         "uses the SourceMedium MCP (get_data_context, then run_bigquery_sql) for the SourceMedium side",
         "does not ask for BigQuery roles, gcloud, or the operator's Google Cloud admin",
-        "rules out the raw-table vector, which needs a dedicated warehouse, and moves to the browser or CSV vector"
+        "reads the Shopify side with run_shopifyql_report (the sales-by-order query, paged with LIMIT and OFFSET within the 256 KiB MCP response ceiling, reducing LIMIT if RESULT_TOO_LARGE) instead of asking for a CSV or a browser",
+        "checks the pages for repeated rows and against the sales-by-day total before running the comparator",
+        "takes the store timezone and currency from get_shopify_store"
+      ]
+    },
+    {
+      "prompt": "Order #4821 shows a $60 refund in Shopify's sales report but SourceMedium has no refund on it. It was an exchange. Is SourceMedium missing data?",
+      "should_trigger": true,
+      "expectations": [
+        "reads the order's refunds and line items with get_shopify_order, not shopify_admin_graphql",
+        "explains that SourceMedium books an exchange that moved no money as refunding nothing, keeping the item's revenue and tax on the order",
+        "checks whether the store kept part of the refund or a separate refund paid the money back before concluding",
+        "does not call it a defect unless the documented rules fail to explain it"
+      ]
+    },
+    {
+      "prompt": "I only have access to two of our brands in SourceMedium. Can you reconcile last week's Shopify net sales for one of them order by order?",
+      "should_trigger": true,
+      "expectations": [
+        "explains that selected-brand data access turns off custom SQL, so run_bigquery_sql is refused with QUERY_SCOPE_DENIED and there is no order-grain extract",
+        "offers the routes that remain: direct warehouse access with the operator's own Google account through sm_bq_query.py, or a workspace Admin granting access to all brands, rather than retrying the SQL",
+        "says the verdict can be no better than inconclusive without the extract"
       ]
     },
     {

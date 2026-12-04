@@ -15,8 +15,8 @@ first and last day of the window; the window total differs by the value of
 a few hours of orders; order-by-order everything matches.
 
 **Detect:** the offset query in `COMPARISON_PROTOCOL.md` against the
-Shopify store timezone (Settings > General). Comparator shows `day-shift`
-rows concentrated at window edges.
+Shopify store timezone (`get_shopify_store`, or Settings > General).
+Comparator shows `day-shift` rows concentrated at window edges.
 
 **Quantify:** re-run the comparator with `--shopify-utc-offset <shopify
 offset>`; the `day-shift` class should fall to zero and the total delta with
@@ -48,17 +48,31 @@ cancelled, voided, fully refunded, declined, or test. A cancelled order
 contributes an order to Shopify's count but zero net (gross sale plus an
 equal reversal), so counts drift while net may not.
 
-**Detect:** comparator class `sm-invalid`. For each, `order_cancelled_at`
-and `order_cancellation_reason` in the SM extract explain most; Shopify's
-`Financial Status` (Orders CSV) explains the rest.
+**Detect:** comparator class `sm-invalid`. `is_order_sm_valid` is FALSE
+when the order is on a channel that is not a valid sales channel, its
+payment status is voided, cancelled, uncollectible, draft, or refunded (a
+full refund), it was cancelled for fraud or a declined payment, or the
+Exclude zero-dollar orders setting is on and drops it. `order_payment_status`,
+`order_cancellation_reason`, and `order_cancelled_at` in the SM extract name
+the rule for most rows. On the Shopify side, `get_shopify_order` (or the
+Orders CSV's `Financial Status`) shows the payment status, cancellation, and
+test flag.
+
+The reverse also happens: a Shopify order cancelled without its payment
+status changing can stay valid in SourceMedium. Where Shopify booked a
+reversal for it, it matches as a valid order with `order_cancelled_at` set
+and less refund than Shopify shows, which the comparator tags
+`refund-missing-in-sm`. Its payment status, in the extract and in
+`get_shopify_order`, is the evidence.
 
 **Say:** `is_order_sm_valid` deliberately removes orders that are not real
 sales. Shopify Analytics keeps the sale and books an equal reversal. When
 the reversal lands in the same window the net agrees and only the count
 differs; when it lands later, net differs too until the window contains
-both. Both tools are applying their own definition correctly. If the operator wants Shopify's
-convention, they can query SM without the validity filter; say what that
-would include.
+both. Both tools are applying their own definition correctly. If the
+operator wants Shopify's convention, they can query SM without the validity
+filter; say what that would include. Fully refunded orders are not valid
+orders, so a refund rate on valid orders counts partial refunds only.
 
 ## 4. Channel scope: POS, draft, and excluded orders
 
@@ -71,13 +85,15 @@ orders match on both sides in the default run; `channel-basis` appears only
 when `--basis exclude-pos` was used to reproduce a POS-excluded figure.
 Check the config: the
 `sm-exclude-order` tag and the customer's channel overrides route orders to
-`excluded`, and the Executive Summary and LTV tables omit `excluded`
-entirely.
+`excluded`. Valid-order metrics and LTV leave `excluded` out, while
+`rpt_executive_summary_daily` keeps it as its own channel rows: unfiltered,
+that table sums every delivered channel, including `excluded`,
+`draft_orders`, `exchanged`, and any `*_via_shopify` rows.
 
 **Say:** which bucket holds the orders and why (tag, override, POS). If the
 operator did not know an exclusion rule existed, that is the finding.
 
-## 5. Refund attribution and partial refunds
+## 5. Refund attribution, exchanges, and partial refunds
 
 **Looks like:** gross and discounts match, net differs; by day, Shopify
 shows negative reversals on days with no corresponding SM movement. Two
@@ -90,21 +106,62 @@ reversal in Analytics.
 Shopify books after the export's last day), `edge-reversal` (a refund booked
 across the window edge from its sale), and `prior-period-return` (a Shopify
 row with `orders` = 0, the refund of an order sold before the export).
-Shopify dates each refund by its row's `day`; SourceMedium's extract carries
-`latest_order_refund_date`, the date of the order's latest line refund in
+Shopify dates each refund by its row's `day`. `obt_orders` puts every refund
+on its order, whenever it was processed; the extract's
+`latest_order_refund_date` is the date of the order's latest line refund in
 SourceMedium's store timezone. The comparator uses it: SM carrying more
 refund is timing only when that date is after the export's last day (or
-missing). Two refund classes are not timing and stay in the residual:
-`refund-missing-in-sm` (Shopify booked a refund inside the export that SM
-does not carry; check freshness, rung 6, before escalating) and
-`refund-missing-in-shopify` (SM dates a refund inside the export that the
-export does not show; check for a custom refund first).
+missing). `fct_refunds_processed` dates each refund line by
+`refunded_at_local_datetime`, the way Shopify does; read it for the order
+ids a refund class names:
 
-**Say:** Shopify books a return on the refund day; SM restates the original
-order. A week that contains refunds of earlier orders will always differ on
-net between the two, in opposite directions at the start and end of the
-window. Order-grain totals over the same order set agree, apart from refunds
-booked after the export ends.
+```sql
+SELECT order_id,
+       DATE(refunded_at_local_datetime) AS refund_day,
+       SUM(order_line_refunds) AS item_refunds
+FROM `<project>.<sm_transformed_v2>.fct_refunds_processed`
+WHERE sm_store_id = '<sm_store_id>'
+  AND order_id IN ('<order_id>', '<order_id>')
+  AND DATE(refunded_at_local_datetime) >= DATE '2026-07-26'  -- padded window start
+GROUP BY order_id, refund_day
+ORDER BY order_id, refund_day
+```
+
+Two refund classes are not timing and stay in the residual until a cause
+below explains them: `refund-missing-in-sm` (Shopify booked a refund inside
+the export that SM does not carry, or carries less of) and
+`refund-missing-in-shopify` (SM dates a refund inside the export that the
+export does not show). Check these SourceMedium rules before escalating,
+with `get_shopify_order` showing the order's refunds and line items:
+
+- **Exchanges that moved no money.** On Shopify, such an exchange is a
+  refund of the returned item cancelled by an adjustment of the same
+  amount. When the order has refunded no money at all, and no other refund
+  on it pays out more than the items it lists, SourceMedium books that
+  refund as refunding nothing: its item, tax, and shipping refunds net to
+  zero, and the item's revenue and tax stay on the order. A return an app
+  pays out as its own store credit, outside a Shopify refund, books the same
+  way. Where Shopify's report reverses the returned item, the order surfaces
+  as `refund-missing-in-sm`.
+- **Kept amounts.** When the store keeps part of a refund, such as a return
+  fee, `order_refunds` is smaller by the amount kept, and the tax refund is
+  the one Shopify states for the returned items.
+- **Split refunds.** When the money comes back in a separate refund on the
+  same order, the refunds together book the returned item, its tax, and its
+  shipping as refunded, even when Shopify reports no money refunded because
+  the payment was voided or never collected.
+- **A cancelled order that stayed valid** (rung 3).
+- Otherwise check freshness (rung 6) for `refund-missing-in-sm` and a
+  custom refund for `refund-missing-in-shopify`, then escalate.
+
+**Say:** Shopify books a return on the refund day; `obt_orders` restates
+the original order. A week that contains refunds of earlier orders will
+always differ on net between the two, in opposite directions at the start
+and end of the window. Order-grain totals over the same order set agree,
+apart from refunds booked after the export ends and the SourceMedium rules
+above. For refunds by the day processed, SourceMedium has
+`fct_refunds_processed` and `rpt_executive_summary_daily`, whose
+`order_refunds` are the refunds processed that day.
 
 ## 6. Freshness and publish lag
 
@@ -120,6 +177,9 @@ connection and the pipeline are healthy, in the customer's own vocabulary.
 are not there yet. Narrow the window to the last published day and re-run.
 Only if `missing-in-sm` orders are **older** than the last data date is
 this a load gap rather than lag; that is an escalation with order ids.
+When orders that matched in an earlier validation now differ, check
+SourceMedium's What's new (https://docs.sourcemedium.com/help-center/changelog)
+for a definition change that restated history.
 
 ## 7. Store and project mismatch
 
@@ -127,7 +187,9 @@ this a load gap rather than lag; that is an escalation with order ids.
 overlap but ids do not.
 
 **Detect:** `SELECT DISTINCT sm_store_id` in the SM project versus the
-Shopify handle that produced the export. Multi-store tenants and agencies
+Shopify handle that produced the export. A Shopify store's `sm_store_id` is
+derived from its myshopify.com domain, which `get_shopify_store` reports
+for the store the Shopify tools read. Multi-store tenants and agencies
 hit this. Order names repeat across a brand's stores with different ids,
 so a name-level match can look fine while the ids disagree.
 
@@ -139,17 +201,21 @@ the right pair. Never continue a comparison across stores.
 **Looks like:** every amount differs by a near-constant ratio.
 
 **Detect:** `is_order_currency_canonicalized` in the SM extract (the
-comparator notes how many rows are converted). TRUE means the store has
-currency conversion on and the `order_*` amounts were converted into
-`order_converted_currency_code`, while `order_currency_code` still names the
-order's own currency, so comparing `order_currency_code` with the export
-cannot catch it. For converted rows, compare `order_original_*` with the
+comparator notes how many rows are converted). TRUE means reporting-currency
+conversion is on and the `order_*` amounts were converted into the
+reporting currency, `order_converted_currency_code`: the currency set on
+the SourceMedium store (`dim_stores.store_currency_code`). `order_currency_code`
+still names the order's own currency, so comparing it with the export
+cannot catch this. For converted rows, compare `order_original_*` with the
 export and check `order_original_currency_code` against the export's
 currency (the Orders export's `Currency` is the shop currency).
 
-**Say:** SM reports this store converted into `<converted currency>`;
-Shopify reports in `<export currency>`. Compare `order_original_*` with the
-export, and state the rate SM applied (`order_currency_conversion_rate_applied`).
+**Say:** SM reports this store converted into its reporting currency,
+`<converted currency>`; Shopify reports in its store currency,
+`<export currency>`. Compare `order_original_*` with the export, and state
+the rate SM applied (`order_currency_conversion_rate_applied`). Label SM
+amounts with the reporting currency only for converted rows; the rest are
+in `order_currency_code`.
 
 ## 9. Order edits and line-basis differences
 
@@ -158,9 +224,10 @@ placement (Shopify books the edit on the edit day, so the original day's
 gross stays put), or includes a tip, a gift card product (excluded from
 Shopify gross sales), or a 100% discounted line.
 
-**Detect:** per-order deltas in `matched_deltas.csv`; open the order in
-Shopify admin (vector 2 or the human) and look at the timeline, or read the
-order through the MCP's `shopify_admin_graphql` (see `SHOPIFY_RAW_EXPORT.md`).
+**Detect:** per-order deltas in `matched_deltas.csv`; read the order with
+`get_shopify_order` (line items with unit prices and discounts, refunds;
+see `SHOPIFY_RAW_EXPORT.md`), or open it in Shopify admin (vector 3 or the
+human) and look at the timeline.
 
 **Say:** which orders, what changed, and when. If SM reflects the
 pre-edit state and the edit is older than the last publish, that is an
@@ -183,8 +250,11 @@ pair the operator should use.
 often on orders paid partly with gift cards or using shipping discounts.
 
 **Detect:** per-order discount deltas; `order_discount_codes_csv` in
-`obt_orders`; whether Shopify is counting a shipping discount inside
-`discounts` (it is not; SM has `order_shipping_discounts` separately).
+`obt_orders`, or the discount codes `get_shopify_order` returns; whether
+Shopify is counting a shipping discount inside `discounts` (it is not; SM
+has `order_shipping_discounts` separately, and `rpt_executive_summary_daily`
+leaves shipping discounts out of `order_discounts` on every channel,
+Amazon included, netting them in `order_net_shipping_revenue`).
 
 **Say:** which discount type sits on which side.
 
@@ -194,8 +264,10 @@ often on orders paid partly with gift cards or using shipping discounts.
 view differs from `obt_orders` by a round amount.
 
 **Detect:** orders with `order_gross_revenue > 0` and
-`order_net_revenue = 0`; check whether the operator's SM number came from
-an Executive Summary or a customized view that nets these out.
+`order_net_revenue = 0`; check whether the workspace has the Exclude
+zero-dollar orders setting on (`is_order_sm_valid` applies it) and whether
+the operator's SM number came from an Executive Summary or a customized
+view that nets these out.
 
 **Say:** which table the SM number came from and how it treats them.
 

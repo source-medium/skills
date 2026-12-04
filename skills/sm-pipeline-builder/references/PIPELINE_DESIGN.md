@@ -8,14 +8,19 @@ an incident.
 
 ## 1. Assess the source first
 
-Answer these from live API responses, never from documentation alone. Vendor
-docs describe the happy path; measure the real one with a bounded probe
-(a handful of requests against a small window) before designing around it.
+First check whether SourceMedium already connects the source. If it does,
+connect it and pick its raw tables instead of building an extract
+(`references/SM_INTEGRATION.md`).
+
+Otherwise, answer these from live API responses, never from documentation
+alone. Vendor docs describe the happy path; measure the real one with a
+bounded probe (a handful of requests against a small window) before
+designing around it.
 
 - **Auth shape**: static key, OAuth2 refresh, per-account compound credential?
   What fails when it expires, and who re-authenticates?
 - **Pagination mechanics**: page numbers, opaque cursors, or full snapshots?
-  What is the exact stop condition — empty page, short page, cursor that stops
+  What is the exact stop condition: empty page, short page, cursor that stops
   advancing? Prove it: one truncated sample is cheaper than a silent cut.
 - **Rate limits**: requests per second, per minute, or a daily budget?
   A daily budget is a window-sizing input, not a backoff input.
@@ -25,7 +30,7 @@ docs describe the happy path; measure the real one with a bounded probe
   ad platforms)? Over what trailing horizon? No declared horizon means you
   pick one explicitly and re-pull it every run.
 - **Deletes**: does the source hard-delete, and is there a tombstone or status
-  flag? If deletions are invisible, say so in the spec — downstream must know.
+  flag? If deletions are invisible, say so in the spec. Downstream must know.
 - **Money**: units (micro-cents?), types (int/float/decimal string), scale.
   See `references/BIGQUERY_PATTERNS.md`.
 - **Timezone**: in which zone does the source close a business day?
@@ -55,13 +60,13 @@ Three layers, each with one job:
    plus load columns (`_synced_at`, `_source`, `_run_id`). No dedup, no joins.
 2. **Clean / staging** (`stg_<entity>`): typed, renamed, filtered to the
    grain you declared. One row per primary key. This is where JSON is
-   unpacked, money is scaled, and timezones are normalized — once, in one place.
+   unpacked, money is scaled, and timezones are normalized: once, in one place.
    If you adopt dbt, bridge models between staging and marts use the `int_`
    prefix per SourceMedium reporting conventions.
 3. **Marts** (`fct_` / `dim_` / `rpt_`): business logic, joins to
    SourceMedium tables, metric definitions. Marts read clean tables, never raw.
    SourceMedium's own warehouse additionally ships `obt_` one-big-table models
-   for BI — read them as inputs; don't reuse the prefix for bespoke tables
+   for BI. Read them as inputs; don't reuse the prefix for bespoke tables
    unless your team adopts it deliberately.
 
 A consumer asking "where did this number come from" should walk exactly two
@@ -70,11 +75,12 @@ hops: mart to clean, clean to raw.
 ## 4. Decide the dataset layout up front
 
 - Write bespoke tables to **your own datasets**, never into SourceMedium
-  datasets. See `references/SM_INTEGRATION.md`.
+  datasets, including the ones Destinations delivers into a project you own.
+  See `references/SM_INTEGRATION.md`.
 - One dataset per concern beats one dataset per pipeline: raw, clean, and
   marts stay separately addressable for IAM, retention, and cost attribution.
 - Partition by business date, cluster by the entity you filter on
-  (tenant/store, then id). Decide this before the first load — repartitioning
+  (tenant/store, then id). Decide this before the first load: repartitioning
   a large table later is a rebuild.
 - Give every dataset a default table expiration for scratch/dev copies, and
   label datasets with `owner` and `purpose` so a stranger can tell what is
@@ -86,18 +92,22 @@ hops: mart to clean, clean to raw.
   business cycle), validate it end to end, then widen. Never open with "all
   history."
 - Declare the bootstrap window in the spec. "Backfill everything the API
-  allows" is not a window — APIs have undocumented history limits, and an
+  allows" is not a window: APIs have undocumented history limits, and an
   unbounded first run discovers them at maximum cost.
 - If the source has a documented history limit, record it as terminal:
   windows older than the limit are permanently empty, not retryable gaps.
 
 ## 6. Publishing out of the warehouse
 
-Some bespoke pipelines run the other direction: read customer-owned tables
-(and SourceMedium tables) and publish into a system the operator owns — a
-Snowflake or Postgres instance, an object store, a vendor API, a reverse-ETL
-destination. Declare it with `destination.kind: external` plus `system` and
-`pii`, and the same doctrine applies with three additions.
+If all the customer wants is SourceMedium's own tables in a BigQuery project
+they own, that is Destinations, not a publishing pipeline
+(`references/SM_INTEGRATION.md`).
+
+Some bespoke pipelines run the other direction. They read customer-owned
+tables (and SourceMedium tables) and publish into a system the operator
+owns: a Snowflake or Postgres instance, an object store, a vendor API, a
+reverse-ETL destination. Declare it with `destination.kind: external` plus
+`system` and `pii`, and the same doctrine applies with three additions.
 
 - **Idempotency is now the far end's problem, and it is still your problem.**
   You no longer control the write semantics, so state them: does the target
@@ -108,7 +118,7 @@ destination. Declare it with `destination.kind: external` plus `system` and
 - **Egress makes PII a licensing question, not just a storage question.**
   Data you are allowed to hold in the warehouse may not be data you are
   allowed to send onward. Enumerate the columns crossing the boundary in
-  `destination.pii` — `none` is a valid, and reviewable, answer. The
+  `destination.pii`. `none` is a valid, and reviewable, answer. The
   validator requires the field for external destinations precisely so the
   question gets asked once, in writing, rather than discovered in an audit.
 - **Do not let a SourceMedium metric change meaning on the way out.** A

@@ -1,6 +1,6 @@
 # Dashboard Publish Checklist
 
-Use this before sharing a dashboard HTML file or BI-tool handoff.
+Use this before sharing a dashboard HTML file, a live Claude or ChatGPT dashboard, or a BI-tool handoff.
 
 - [ ] Dashboard answers one clear operating or business decision.
 - [ ] Project and dataset names are the ones resolved for this tenant's warehouse layout; no `<...>` placeholders remain.
@@ -19,3 +19,4 @@ Use this before sharing a dashboard HTML file or BI-tool handoff.
 - [ ] Chart fields match returned data fields.
 - [ ] `validate_dashboard_manifest.py --strict` passes for manifest-based output.
 - [ ] Standalone HTML is labeled as point-in-time unless refresh is implemented.
+- [ ] A live Claude or ChatGPT dashboard backs each chart with `query_metrics` where it can, labels truncated charts, shows the date its data runs through, and saves no warehouse rows or `next_cursor`.

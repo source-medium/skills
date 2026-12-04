@@ -14,18 +14,24 @@ There are two ways into SourceMedium data:
   ([docs](https://docs.sourcemedium.com/ai-analyst/connect-an-ai-assistant)),
   signed in with your SourceMedium account. It compiles SourceMedium's metric
   definitions (`query_metrics`), runs governed SQL over your SourceMedium
-  datasets, and reports connection health.
-- **Direct warehouse access, on Pro**: your own Google account (or your service
-  accounts) querying BigQuery on your dedicated warehouse with `gcloud`/`bq`.
+  datasets, reads your connected Shopify stores and Meta ad accounts live, and
+  reports connection health
+  ([tool reference](https://docs.sourcemedium.com/ai-analyst/mcp-tools)).
+- **Your own Google account, on every plan**: membership in your SourceMedium
+  workspace grants it, and the skills' scripts use it with `gcloud`/`bq`. On
+  Foundation it queries your workspace's datasets in SourceMedium's shared
+  project, read-only. On Pro and Enterprise it reaches your dedicated
+  warehouse, where editors and admins can also create datasets of your own
+  and admins can grant your service accounts.
 
 What each skill needs:
 
-| Skill | Every plan (through the MCP) | Needs direct warehouse access (Pro) |
-|-------|------------------------------|-------------------------------------|
-| `sm-bigquery-analyst` | Questions, metrics, SQL receipts | The `bq` scripts, joins to your own tables in the warehouse, `sm_sources`, results beyond the MCP's limits |
-| `sm-dashboard-builder` | HTML dashboards built from MCP results | Handoffs to BI tools that connect to BigQuery (Metabase, Looker Studio data sources, Tableau, Power BI) |
-| `sm-pipeline-builder` | (none) | The whole skill |
-| `sm-data-validation` | Order-by-order reconciliation against a Shopify export (browser or CSV), with the SourceMedium side through the MCP | Comparing against raw tables in your warehouse; running the extract with `bq` |
+| Skill | Every plan | Needs Pro (your dedicated warehouse) |
+|-------|------------|--------------------------------------|
+| `sm-bigquery-analyst` | Questions, metrics, SQL receipts and live Shopify and Meta reads through the MCP; the `bq` scripts with your own Google account | Joins to your own tables in the warehouse; tables in your other projects |
+| `sm-dashboard-builder` | HTML dashboards, and live Claude or ChatGPT dashboards, built from MCP results; Metabase and other BI tools that take a key file, through an app credential from **Dashboards** | Dashboards that join your own warehouse tables |
+| `sm-pipeline-builder` | (none) | The whole skill: it writes to datasets you own in your dedicated project |
+| `sm-data-validation` | Order-by-order reconciliation against Shopify, read through the MCP's Shopify tools, from a browser or CSV export, or from a raw Shopify table you selected (paid plans); the SourceMedium side through the MCP | Comparing against a Shopify table in a dataset of your own |
 
 ## Quick Start (Copy/Paste)
 
@@ -37,7 +43,7 @@ Install and use the SourceMedium BigQuery Analyst skill.
 Context:
 - SourceMedium hosts analytics-ready ecommerce data in BigQuery.
 - Use my SourceMedium MCP connection for SourceMedium data.
-- If I have direct warehouse access (Pro), my project is: [YOUR_PROJECT]
+- If I query BigQuery with my own Google account, my project is: [YOUR_PROJECT]
 - I may also have my own BigQuery tables that I want to join to SourceMedium data.
 
 Tasks:
@@ -116,9 +122,9 @@ metadata when their skill registry supports it.
 | Skill | Description |
 |-------|-------------|
 | `sm-bigquery-analyst` | Query SourceMedium BigQuery safely, discover warehouse metadata, and join operator-owned tables with SourceMedium metrics. |
-| `sm-dashboard-builder` | Build accurate BI dashboards from SourceMedium BigQuery data, defaulting to portable HTML with SQL receipts and renderer-appropriate charts. |
-| `sm-pipeline-builder` | Spec, build, validate, and operate bespoke data pipelines that land in customer-owned BigQuery datasets alongside SourceMedium data, or publish those tables back out to a system you own. |
-| `sm-data-validation` | Reconcile a SourceMedium number against the source platform's own export (Shopify first), order by order, through whichever acquisition vector the agent has, and attribute every difference to a named cause. |
+| `sm-dashboard-builder` | Build accurate BI dashboards from SourceMedium BigQuery data, defaulting to portable HTML with SQL receipts, or a live dashboard in Claude or ChatGPT that refreshes through each viewer's own SourceMedium connection. |
+| `sm-pipeline-builder` | Spec, build, validate, and operate bespoke data pipelines that land in customer-owned BigQuery datasets alongside SourceMedium data, or publish those tables to a system you own. Points to a native connector or Destinations first when either already covers the need. |
+| `sm-data-validation` | Reconcile a SourceMedium number against the source platform's own records (Shopify first), order by order, through whichever acquisition vector the agent has (the MCP's Shopify tools first), and attribute every difference to a named cause. |
 
 ## After Installing
 
@@ -149,8 +155,16 @@ ad spend, and MER for the last 30 days.
 Create Metabase-ready cards for CAC, MER, spend, and revenue by channel.
 ```
 
-(BI-tool handoffs such as Metabase query BigQuery directly, so they need direct
-warehouse access, part of Pro.)
+(Metabase and other BI tools that take a service account key connect with an
+app credential a workspace editor or admin creates in **Dashboards**, on
+Foundation or Pro.)
+
+To check a number against Shopify, ask:
+
+```
+My net revenue for last week doesn't match Shopify. Reconcile it order by
+order and tell me what explains the difference.
+```
 
 The dashboard skill should discover metadata, define metric contracts, dry-run
 each BI query, execute bounded queries, and then build `dashboard.html` from a
@@ -172,12 +186,12 @@ Use
 [dashboard_publish_checklist.md](skills/sm-dashboard-builder/assets/dashboard_publish_checklist.md)
 as the final share/handoff checklist.
 
-For hybrid analysis (joining your own tables in the warehouse needs direct
-warehouse access, part of Pro), add a project-local `sourcemedium_custom_data.md` describing
+For hybrid analysis (joining your own tables in the warehouse needs Pro's
+dedicated warehouse), add a project-local `sourcemedium_custom_data.md` describing
 your own tables' grain, join keys, date coverage, owner/source, caveats, and PII
 columns before asking the agent to join them to SourceMedium data.
 
-For bespoke pipeline work (needs direct warehouse access, part of Pro), ask:
+For bespoke pipeline work (needs Pro's dedicated warehouse), ask:
 
 ```
 Build a nightly pipeline that ingests our loyalty platform into our own
@@ -194,8 +208,9 @@ SourceMedium data is already modeled for analysis. A cold coding agent should no
 guess table names, columns, categorical values, metric definitions, or warehouse
 layout. It should:
 
-1. Use the SourceMedium MCP if it is connected (every plan). With direct
-   warehouse access (Pro), `gcloud`/`bq` also work; verify their auth first.
+1. Use the SourceMedium MCP if it is connected (every plan). With the
+   user's own Google account, `gcloud`/`bq` also work on either plan; verify
+   their auth first.
 2. Resolve the warehouse names. A dedicated warehouse is the tenant's own
    project with `sm_metadata`, `sm_transformed_v2`, ...; the shared warehouse is
    `sourcemedium-bi` with `<tenant>_sm_metadata`, `<tenant>_sm_transformed_v2`,
@@ -211,12 +226,12 @@ layout. It should:
 5. Dry-run every new query and enforce a bytes-billed cap before execution.
 
 ```bash
-# With direct warehouse access (Pro):
+# With your own Google account (on Foundation: --project sourcemedium-bi):
 python skills/sm-bigquery-analyst/scripts/sm_bq_doctor.py --project <project>
 ```
 
-Direct BigQuery access is part of Pro and comes from membership in your
-SourceMedium workspace, not from your own Google Cloud admin; see the
+Google-account BigQuery access comes from membership in your SourceMedium
+workspace, on either plan, not from your own Google Cloud admin; see the
 [access guide](skills/sm-bigquery-analyst/assets/BIGQUERY_ACCESS_REQUEST_TEMPLATE.md).
 
 ## QA Harness
@@ -250,6 +265,7 @@ Per-skill QA:
 python skills/sm-bigquery-analyst/scripts/qa_sm_bigquery_skill.py --project sm-democo
 python skills/sm-dashboard-builder/scripts/qa_sm_dashboard_skill.py
 python skills/sm-pipeline-builder/scripts/qa_sm_pipeline_skill.py
+python skills/sm-data-validation/scripts/qa_sm_data_validation_skill.py
 python scripts/qa_sql_examples.py --project sm-democo
 ```
 

@@ -64,6 +64,8 @@ def validate_skill_md() -> bool:
     frontmatter = text.split("---", 2)[1] if "---" in text else ""
     before = text[text.find("## Before you start"):text.find("## Workflow")]
     package_text = "\n".join(path.read_text(encoding="utf-8") for path in sorted(ROOT.rglob("*.md")))
+    reference_text = "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "references").glob("*.md")))
+    em_dash_files = sorted(str(path.relative_to(ROOT)) for path in ROOT.rglob("*.md") if "\u2014" in path.read_text(encoding="utf-8"))
     checks = [
         ("SKILL.md exists", path.exists()),
         ("frontmatter exists", bool(match)),
@@ -72,19 +74,23 @@ def validate_skill_md() -> bool:
         ("description routes away from analysis", "sm-bigquery-analyst" in frontmatter),
         ("description routes away from dashboards", "sm-dashboard-builder" in frontmatter),
         ("description routes away from pipelines", "sm-pipeline-builder" in frontmatter),
-        ("body names all three acquisition vectors", all(v in text for v in ("Vector 1", "Vector 2", "Vector 3"))),
+        ("body names all four acquisition vectors", all(v in text for v in ("Vector 1", "Vector 2", "Vector 3", "Vector 4"))),
+        ("vector 1 reads Shopify through the MCP's fixed tools", all(t in text for t in ("run_shopifyql_report", "list_shopify_orders", "get_shopify_order"))),
+        ("references never route Shopify reads through shopify_admin_graphql", "shopify_admin_graphql" not in reference_text),
         ("body references the comparator", "scripts/sm_reconcile_orders.py" in text),
         ("body references the QA harness", "scripts/qa_sm_data_validation_skill.py" in text),
         ("body references the manual export", "assets/MANUAL_SHOPIFY_EXPORT.md" in text),
         ("body references the readiness checklist", "assets/READINESS_CHECKLIST.md" in text),
         ("body opens with Before you start ahead of Workflow", 0 < text.find("## Before you start") < text.find("## Workflow")),
         ("Before you start reaches SourceMedium through the MCP", all(t in before for t in ("get_data_context", "run_bigquery_sql"))),
-        ("Before you start marks direct warehouse access as Pro", bool(re.search(r"Direct\s+warehouse\s+access[^.]*\s+Pro\b", before))),
+        ("Before you start offers direct warehouse access on either plan", bool(re.search(r"Direct\s+warehouse\s+access[^.]*\s+either\s+plan\b", before))),
+        ("Before you start says the extract needs custom SQL", "QUERY_SCOPE_DENIED" in before),
         ("no IAM roles or Google Cloud admin route to access", not any(t in package_text for t in ("roles/bigquery", "whoever administers"))),
         ("SQL uses lane-neutral warehouse names", "sm-<tenant_id>" not in package_text and "<project>.<sm_transformed_v2>" in package_text),
         ("Before you start says what is never requested", "### Never requested" in text),
         ("body requires window padding", "pad" in text.lower()),
         ("body forbids credentials", "credential" in text.lower()),
+        ("no em dashes in Markdown", not em_dash_files),
     ]
     ok = True
     for name, passed in checks:

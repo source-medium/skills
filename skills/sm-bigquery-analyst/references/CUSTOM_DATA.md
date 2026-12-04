@@ -15,8 +15,8 @@ gets its own name.
 
 ## Where Customer Tables Live
 
-Joining customer tables to SourceMedium data in the warehouse needs direct
-warehouse access, which is part of Pro (the dedicated warehouse).
+Joining customer tables to SourceMedium data in the warehouse needs Pro (the
+dedicated warehouse).
 
 - **Dedicated warehouse (Pro)**: in datasets the customer created in the same
   project. `INFORMATION_SCHEMA.SCHEMATA` lists them;
@@ -26,9 +26,11 @@ warehouse access, which is part of Pro (the dedicated warehouse).
   `bq` can too, and can also reach another project of the customer's in the same
   region (US).
 - **Shared warehouse (Foundation)**: SourceMedium's shared project holds no
-  customer tables and the plan has no direct warehouse access, so there is no
-  in-warehouse join. The MCP's results (up to 500 rows) can be combined with the
-  customer's own data outside the warehouse; say that is what was done.
+  customer tables, and a member's own Google account can only query the
+  workspace's datasets there, with no datasets of its own, so there is no
+  in-warehouse join. Combine the results (the MCP returns up to 5,000 rows and
+  about 150 KB per call) with the customer's own data outside the warehouse;
+  say that is what was done.
 
 ---
 
