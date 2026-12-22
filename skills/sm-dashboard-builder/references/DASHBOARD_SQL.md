@@ -1,55 +1,30 @@
 # Dashboard SQL
 
-Use this reference when planning dashboard data contracts and writing BI-safe SQL.
+For charts no metric covers, and for BI tools that run their own SQL. For the
+`query_metrics` call behind a chart, read `MCP_QUERIES.md`.
 
 ## Names and Route
 
-- SourceMedium warehouses come in two layouts: a dedicated project with
-  `sm_transformed_v2`, `sm_metadata`, ... or the shared `sourcemedium-bi` project
-  with `<tenant>_sm_transformed_v2`, `<tenant>_sm_metadata`, .... Examples here
-  write `` `<project>.<sm_transformed_v2>.obt_orders` ``; substitute the names
-  reported by the SourceMedium MCP's `get_data_context` (or, with direct
-  warehouse access and the `sm-bigquery-analyst` skill installed, its
-  `scripts/sm_bq_doctor.py`). A
-  publish-ready manifest has no `<...>` placeholders left, and strict validation
-  enforces that.
-- On every plan, use the SourceMedium MCP: `query_metrics` for catalog-metric
-  tiles (it compiles SourceMedium's definition and returns the compiled SQL,
-  which becomes the tile's SQL receipt) and `run_bigquery_sql` for custom tiles.
-  `query_metrics` refuses cross-table ratios (`underlying_model`
-  `Multiple models`, such as CAC and MER); write those tiles' SQL from the
-  catalog row and note why. `bq` with the person's own Google account works
-  too, on either plan.
-- A warehouse result through the MCP holds at most 5,000 rows and about 150 KB,
-  whichever comes first, then comes back with `truncated: true`. Aggregate or
-  narrow the query; follow `run_bigquery_sql`'s `next_cursor` (send the same
-  SQL with it) only when every row is needed. The billed-bytes cap is 10 GiB
-  per query.
-- A teammate whose data access is limited to selected brands can use
-  `query_metrics` for those stores, but `run_bigquery_sql` answers
-  `QUERY_SCOPE_DENIED`. Build their tiles from catalog metrics, or note the
-  blocker.
+- Take the project, datasets, and stores from `get_data_context`. Examples here
+  write `` `<project>.<sm_transformed_v2>.obt_orders` ``. A manifest ready to
+  share has no `<...>` left, and strict validation enforces that.
+- `query_metrics` returns the compiled SQL with its rows. That SQL is the tile's
+  receipt.
+- A teammate limited to selected brands gets `QUERY_SCOPE_DENIED` from custom
+  SQL. Build their tiles from catalog metrics.
+- An inline result stops at 5,000 rows or about 150 KB. A chart that needs more is
+  at the wrong grain.
 
-## SQL Contract Per Tile
+## What to Write Down
 
-Every dashboard tile needs:
+For every chart, keep the question it answers, the metric or your own definition, and the
+query. That is enough for a live page or a BI tool.
 
-- `tile_id`
-- Business question
-- Metric definition and formula
-- Table(s) and grain
-- Timeframe and date field
-- Store/channel/customer scope
-- Filters and exclusions
-- SQL
-- Dry-run bytes
-- Freshness check
-- Result shape: row count, columns, nulls, and important categorical values
-- Caveats
-
-Use `assets/metric_contract_template.json` for metric definitions and keep
-`metric_contract_ids` on each chart/table tile so the rendered dashboard can be
-audited back to the BI contract.
+An HTML snapshot, or work handed to someone else, also needs each tile's grain, dates,
+filters, row count, bytes, and the date the data was checked. Every MCP result has the
+row count, and the bytes are in its `receipt`.
+`assets/dashboard_manifest_template.json` and `assets/metric_contract_template.json` have
+the exact fields.
 
 ## SourceMedium Table Selection
 
@@ -65,25 +40,21 @@ audited back to the BI contract.
 
 ## Metric Defaults
 
-Resolve every named metric in `<sm_metadata>.dim_semantic_metric_catalog` first:
-`preferred_metric_name`, `calculation`, `filter_condition`, `underlying_model`,
-`dependent_metrics`. `calculation` is documentation, not runnable SQL; the
-filter is in `filter_condition`, written in the customer tables' column
-names. The catalog's definitions today:
+Resolve every named metric in the catalog, and let `query_metrics` apply its
+filter. For tile SQL that a BI tool runs on its own, start from the `sql` it
+returned. Do not retype a definition from memory or from this file: SourceMedium
+changes filters, for example when a new marketplace starts to count, and a typed
+copy stays behind.
 
-| Metric intent | Definition |
-|---------------|------------|
-| Revenue | `SUM(order_net_revenue)`, valid orders |
-| Gross sales | `SUM(order_gross_revenue)`, valid orders |
-| Revenue with shipping and taxes | `SUM(order_total_revenue)` (duties excluded) |
-| Orders | `COUNT(sm_order_key)`, valid orders |
-| AOV | `SAFE_DIVIDE(SUM(order_net_revenue), COUNT(sm_order_key))`, valid orders |
-| New customers | `COUNT(DISTINCT sm_customer_key)`, valid, `sm_valid_order_sequence = '1st_order'`, `sm_channel IN ('online_dtc', 'amazon', 'tiktok_shop')` |
-| Refund rate | Catalog `refund_rate` is `SUM(order_refunds) / SUM(order_gross_revenue)` on valid orders, a negative number because refunds are stored negative; display it with `ABS()` and say so. Valid orders exclude fully refunded ones, so this is partial refunds only |
-| Ad spend | `SUM(ad_spend)` on `rpt_ad_performance_daily` |
-| Platform ROAS | `SAFE_DIVIDE(SUM(ad_platform_reported_revenue), SUM(ad_spend))` |
-| MER / blended ROAS | order net revenue / ad spend, each aggregated on its own table, joined on date |
-| CAC | ad spend / first valid orders in those three channels, same pattern (the catalog's `cpa` row divides by new customers instead) |
+Three that surprise people:
+
+- **Platform ROAS** uses revenue the ad platform claims. **Blended ROAS** and
+  **MER** use order revenue.
+- **Refund rate** in the catalog is negative, because refunds are stored
+  negative. Show it as a positive number. On Shopify it leaves out fully refunded
+  orders.
+- **`cpa` and `customer_acquisition_cost`** divide by different counts. Name the
+  one you show.
 
 ## BI-Safe Query Rules
 
@@ -123,7 +94,8 @@ Store scope:
 SELECT sm_store_id, COUNT(*) AS orders
 FROM `<project>.<sm_transformed_v2>.obt_orders`
 WHERE is_order_sm_valid = TRUE
-  AND DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+  AND DATE(order_processed_at_local_datetime) BETWEEN DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 90 DAY)
+    AND DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 1 DAY)
 GROUP BY sm_store_id
 ORDER BY orders DESC
 ```
@@ -134,7 +106,8 @@ Categorical values:
 SELECT sm_channel, COUNT(*) AS orders
 FROM `<project>.<sm_transformed_v2>.obt_orders`
 WHERE is_order_sm_valid = TRUE
-  AND DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+  AND DATE(order_processed_at_local_datetime) BETWEEN DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 90 DAY)
+    AND DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 1 DAY)
 GROUP BY sm_channel
 ORDER BY orders DESC
 ```
@@ -150,7 +123,8 @@ SELECT
   SUM(order_total_revenue) AS total_revenue
 FROM `<project>.<sm_transformed_v2>.obt_orders`
 WHERE is_order_sm_valid = TRUE
-  AND DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+  AND DATE(order_processed_at_local_datetime) BETWEEN DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 30 DAY)
+    AND DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 1 DAY)
 ```
 
 ## Common Dashboard Tiles

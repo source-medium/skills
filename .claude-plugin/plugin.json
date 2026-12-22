@@ -1,0 +1,19 @@
+{
+  "name": "sourcemedium",
+  "displayName": "SourceMedium",
+  "description": "Connects SourceMedium's MCP server and adds skills for questions, dashboards, warehouse models, and checking numbers against Shopify.",
+  "author": {
+    "name": "SourceMedium",
+    "url": "https://sourcemedium.com"
+  },
+  "homepage": "https://docs.sourcemedium.com/ai-analyst/agent-skills",
+  "repository": "https://github.com/source-medium/skills",
+  "keywords": [
+    "ecommerce",
+    "analytics",
+    "bigquery",
+    "shopify",
+    "mcp"
+  ],
+  "license": "Apache-2.0"
+}

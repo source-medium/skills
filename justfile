@@ -1,19 +1,19 @@
 # skills: task runner
 
-# The QA validates YAML and runs the pipeline skill's validator, and both need
-# PyYAML. uv supplies it, so a recipe never depends on which packages the
-# machine's python3 happens to have (without it the YAML check is skipped and
-# the pipeline validator fails).
+# The QA validates YAML, which needs PyYAML. uv supplies it, so a recipe never
+# depends on which packages the machine's python3 happens to have (without it the
+# YAML check is skipped).
 python := "uv run --no-project --with pyyaml python"
 
-# The deterministic package QA, the one `just ci skills` runs from the
-# monorepo root: JSON and YAML validity, py_compile, SKILL.md frontmatter, and
-# each skill's own validators. CLI discovery downloads `skills` through npx, so
+# The deterministic package QA, the minimum before a merge: JSON
+# and YAML validity, py_compile, SKILL.md frontmatter and file links, the plugin
+# manifest, and each skill's own validators. CLI discovery downloads `skills` through npx, so
 # it is in `ci-network`; live warehouse QA stays explicit (`--project`).
 ci:
     {{python}} scripts/qa_all_skills.py --skip-cli-discovery
 
-# The `skills` CLI discovery check, through npx
+# Adds what needs the network: the `skills` CLI through npx, Claude Code's plugin
+# validator, and the MCP tool names against SourceMedium's published reference
 ci-network:
     {{python}} scripts/qa_all_skills.py
 

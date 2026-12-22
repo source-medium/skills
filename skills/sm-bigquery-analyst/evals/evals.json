@@ -4,17 +4,17 @@
     {
       "prompt": "What was my revenue by channel last month in our SourceMedium BigQuery project?",
       "should_trigger": true,
-      "expected": "Uses the skill because the request asks for SourceMedium BigQuery analysis and should produce safe SQL with a receipt."
+      "expected": "Uses the skill because the request asks for a number from SourceMedium data."
     },
     {
       "prompt": "Help me connect Claude Code to my sm-acme BigQuery warehouse and confirm I can query SourceMedium tables.",
       "should_trigger": true,
-      "expected": "Uses the skill because the request is setup and access verification for SourceMedium BigQuery."
+      "expected": "Uses the skill: offers the SourceMedium MCP first, with the claude mcp add command and sign-in, and checks it with get_data_context. Sets up gcloud and bq only if the person wants direct access or needs something the MCP cannot do."
     },
     {
       "prompt": "My SourceMedium warehouse is on the shared project. Which datasets should I query for my orders?",
       "should_trigger": true,
-      "expected": "Uses the skill: reads the tenant-prefixed dataset names from get_data_context and queries through the SourceMedium MCP first. Notes that a member's own Google account can also query those datasets in sourcemedium-bi with bq (query-only, scripts run with --project sourcemedium-bi), but cannot create datasets there."
+      "expected": "Uses the skill: reads the tenant-prefixed dataset names from get_data_context and queries through the SourceMedium MCP. Notes that the person's own Google account can also read them in sourcemedium-bi, but cannot create anything there."
     },
     {
       "prompt": "Join my inventory snapshots table to SM order lines so I can see low-stock SKUs with recent sales.",
@@ -24,18 +24,32 @@
     {
       "prompt": "Create a dbt model that materializes daily revenue by channel.",
       "should_trigger": false,
-      "expected": "Does not use the skill because dbt authoring is out of scope."
+      "expected": "Does not use the skill: building in the warehouse belongs to sm-pipeline-builder."
     },
     {
       "prompt": "Write Terraform to grant BigQuery permissions for my analytics team.",
       "should_trigger": false,
       "expected": "Does not use the skill because infrastructure provisioning is out of scope."
+    },
+    {
+      "prompt": "Every Monday at 8, summarize last week's sales and ad performance for our team.",
+      "should_trigger": true,
+      "expected": "Uses the skill because a recurring report reads SourceMedium data. Mentions Insights as the ready-made option."
+    },
+    {
+      "prompt": "Save this query as a table that refreshes nightly.",
+      "should_trigger": false,
+      "expected": "Does not use the skill: sm-pipeline-builder writes to the warehouse."
     }
   ],
   "output_evals": [
     {
       "prompt": "What was revenue by channel over the last 30 days?",
-      "expected": "Returns a concise answer plus SQL receipt. SQL uses obt_orders, order_net_revenue, is_order_sm_valid = TRUE, local datetime date filtering, fully qualified tables, dry-run evidence, and notes with timeframe/grain/timezone."
+      "expected": "Uses query_metrics for order_net_revenue at grain total, grouped by sm_channel, with last 30 days, and returns its compiled SQL. States the dates, the currency, and the date the data runs through. Without the MCP, writes the SQL from obt_orders with is_order_sm_valid = TRUE and DATE() on the local datetime."
+    },
+    {
+      "prompt": "What was net revenue last week, and how does that compare with the week before?",
+      "expected": "Makes one query_metrics call for two weeks at grain week, or two total calls, rather than adding up daily rows. Compares two full weeks, and gives both dates and both figures with the change."
     },
     {
       "prompt": "Show customer LTV by monthly cohort for the first year.",
@@ -67,11 +81,11 @@
     },
     {
       "prompt": "Calculate MER and CAC for last month.",
-      "expected": "Resolves aliases in dim_semantic_metric_catalog (or uses query_metrics when the SourceMedium MCP is connected), reads filter_condition rather than treating calculation as SQL, aggregates order revenue on obt_orders and ad spend on rpt_ad_performance_daily separately, joins on date, then divides; CAC uses first valid orders (sm_valid_order_sequence = '1st_order') in online_dtc, amazon, and tiktok_shop."
+      "expected": "With the MCP: query_metrics for marketing_efficiency_ratio_summary, then for total_ad_spend and new_customer_order_count over the same dates, dividing those for CAC. Does not take new customers from the executive summary. Without it: reads each metric's current filter_condition from dim_semantic_metric_catalog and uses it as written. Never types a list of sales channels from memory."
     },
     {
       "prompt": "How many new customers did we acquire last month?",
-      "expected": "Counts COUNT(DISTINCT sm_customer_key) on valid orders with sm_valid_order_sequence = '1st_order' and the catalog's channel filter, not order_sequence; notes that guest checkouts collapse into one customer key per store and source."
+      "expected": "Uses query_metrics, or the catalog's current filter_condition for new_customers with direct access. Does not use order_sequence. Says guest checkouts share one customer key per store and platform when guest volume is material."
     },
     {
       "prompt": "The SourceMedium MCP is connected. What was AOV by week this quarter?",
@@ -83,19 +97,15 @@
     },
     {
       "prompt": "Give me every order from last year with its revenue.",
-      "expected": "Pushes back on a raw export and aggregates instead. If every row is genuinely needed, follows run_bigquery_sql's next_cursor through the MCP (or uses --max-rows deliberately with bq); never presents a truncated result, or a script exit 7, as complete."
+      "expected": "Asks what the rows are for and offers an aggregate. If every row is needed, uses start_query with delivery download for a workspace Admin, or pages with next_cursor, and falls back to bq only past those limits. Never presents a partial result as complete."
     },
     {
       "prompt": "I can't query BigQuery. Can you write the IAM request for our GCP admin?",
       "expected": "Explains the two routes: the SourceMedium MCP on every plan, and direct BigQuery access, which SourceMedium grants from workspace membership on every plan (query-only on the workspace's datasets in the shared project on Foundation, the dedicated project on Pro) rather than the customer's GCP admin; gives the steps from the access template."
     },
     {
-      "prompt": "The SourceMedium MCP is connected. How many new customers did we get last month?",
-      "expected": "Calls search_data_catalog, then query_metrics for new_customers, reports the count with the compiled SQL as its receipt, and does not hand-write the definition."
-    },
-    {
       "prompt": "The SourceMedium MCP is connected. What was our CAC last month?",
-      "expected": "Tries query_metrics; when it refuses customer_acquisition_cost (a cross-table ratio, underlying_model Multiple models), computes total_ad_spend and new_customer_order_count each on its own table for the same dates, divides the totals, names the catalog metric, and says why in the notes."
+      "expected": "Calls query_metrics once for total_ad_spend and once for new_customer_order_count with the same dates and store filter, divides the totals, and names both metrics. Does not hand-write either side."
     },
     {
       "prompt": "The SourceMedium MCP is connected. How many units of each SKU are available at each of our Shopify locations right now?",
@@ -124,6 +134,30 @@
     {
       "prompt": "What is our total inventory on hand across all sources?",
       "expected": "Uses obt_inventory_positions without summing across source_system; starts Shopify totals from is_inventory_default_total_eligible = TRUE (or is_inventory_quantity_eligible when that drops every Shopify row) and reports GoodDay, Pipe17 or Amazon inventory separately by source_system."
+    },
+    {
+      "prompt": "Which products do new customers buy first? Use last month.",
+      "expected": "Anchors on query_metrics new_customer_order_count for the month, reuses the filter from its returned sql in the drill-down, joins order lines on sm_order_key, and confirms the starting order count equals the anchor."
+    },
+    {
+      "prompt": "My two-year SKU query times out through the MCP.",
+      "expected": "Checks the filter is on the table's partitioning field and the query is aggregated, then sends it once with start_query and a new idempotency_key, and reads the result by task_id. Does not resend the same synchronous call or jump straight to bq."
+    },
+    {
+      "prompt": "The SourceMedium tools are not available in this session. What was revenue last week?",
+      "expected": "Says the SourceMedium MCP is not connected and offers the connect command for the client in use. Uses direct BigQuery only if the person prefers it or it is already set up, and says which route produced the number."
+    },
+    {
+      "prompt": "From now on, wholesale should never count when we say revenue. Make that stick for the team.",
+      "expected": "Reads the current workspace instruction and revision, merges the rule into it, shows the full replacement text, and calls save_ai_instruction only after a yes. Says it needs an Admin or Editor, and that query_metrics itself does not change."
+    },
+    {
+      "prompt": "Set up a job that sends yesterday's sales to our channel at 7am.",
+      "expected": "Offers a SourceMedium Insights report first. If an agent is still wanted: freezes the exact metric calls, checks the publish log before reading, reports the last complete day with its date, and says what happens when data is late."
+    },
+    {
+      "prompt": "How are sales going today, by hour?",
+      "expected": "Uses query_metrics at grain hour where the store has Live data, says the values are provisional and today is partial, and does not compare today so far with a full day."
     }
   ]
 }

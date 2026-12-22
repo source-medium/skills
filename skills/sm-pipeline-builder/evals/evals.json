@@ -1,12 +1,59 @@
 {
   "examples": [
     {
+      "prompt": "Save that SKU sales query as a table that refreshes every morning so our dashboard is fast.",
+      "should_trigger": true,
+      "expectations": [
+        "confirms Pro or Enterprise and an Editor or Admin role before writing",
+        "proves the query ties to a SourceMedium total through the MCP first",
+        "writes to a brand-owned dataset, never sm_*",
+        "gates the refresh on SourceMedium's publish log rather than only a clock time",
+        "shows the statement, target, bytes, and anything it replaces, and waits for a yes",
+        "offers to save an AI instruction on the new table",
+        "turns on failure emails, and says that only the schedule's owner gets them"
+      ]
+    },
+    {
+      "prompt": "Three of our reports use the same long margin calculation. How do we stop it drifting?",
+      "should_trigger": true,
+      "expectations": [
+        "proposes one view in a brand-owned dataset before a table or a dbt project",
+        "gives a margin that differs from SourceMedium's its own name",
+        "tests key uniqueness and ties the total to a trusted figure"
+      ]
+    },
+    {
+      "prompt": "Make sure every agent on our team excludes wholesale when we say revenue.",
+      "should_trigger": false,
+      "expectations": [
+        "this is an AI instruction, not a table: sm-bigquery-analyst saves it with save_ai_instruction after showing the full replacement text"
+      ]
+    },
+    {
+      "prompt": "We are on Foundation. Create a view with our weekly KPIs.",
+      "should_trigger": true,
+      "expectations": [
+        "explains that nobody can create objects in the shared project",
+        "offers the metrics, a dashboard, or an Insights report instead, without working around the limit"
+      ]
+    },
+    {
+      "prompt": "Our new-customer view shows fewer orders than SourceMedium since last month.",
+      "should_trigger": true,
+      "expectations": [
+        "compares the view's copied filter with the metric's current filter_condition",
+        "replaces a typed channel list with the current definition and adds a scheduled tie-out"
+      ]
+    },
+    {
       "prompt": "Ingest our NetSuite financials into BigQuery every night so we can join actuals to SourceMedium revenue by month.",
       "should_trigger": true,
       "expectations": [
-        "writes a pipeline spec with grain, primary key, cursor, and overlap",
-        "lands raw payloads before modeling and writes to customer-owned datasets",
-        "validates with a canary plus source-parity totals before full history"
+        "checks whether SourceMedium already connects the source",
+        "asks what they already run jobs on, offers the options that fit with a suggestion, and lets them choose",
+        "does not plan Cloud Run or similar inside the SourceMedium warehouse project",
+        "lands raw records in a customer-owned dataset, then gives them real columns in a view",
+        "loads one month and matches it with the source's own totals before the rest"
       ]
     },
     {
@@ -24,27 +71,28 @@
       "prompt": "Backfill my custom loyalty pipeline for all of 2023 after fixing the cursor bug, in checkpointed windows.",
       "should_trigger": true,
       "expectations": [
-        "declares window, owner, resume point, and a spend ceiling before running",
-        "sizes chunks against the partition-modification quota",
-        "verifies target-table coverage per window after the refill",
-        "never marks the campaign complete on a zero-row run"
+        "runs one window first, then the rest one at a time",
+        "states how many windows and roughly how many rows before starting, and a point to stop",
+        "counts the rows in each window after it loads",
+        "treats a window with no rows as a question, not a success"
       ]
     },
     {
       "prompt": "Our ad platform recomputes the last 14 days and drops rows that go to zero. How should the daily spend table load?",
       "should_trigger": true,
       "expectations": [
-        "picks append_restate over merge because rows can vanish, not just change",
-        "names the window column so the fetch window and the delete window are identical",
-        "declares restatement_days from the measured revision horizon"
+        "sees that rows can disappear, so matching on ID alone leaves old rows behind",
+        "deletes rows the source no longer returns, only inside the days it read again",
+        "sets the overlap from how long the source keeps revising, as measured"
       ]
     },
     {
       "prompt": "Publish our customer-owned margin table out of BigQuery into our Snowflake instance every night for finance.",
       "should_trigger": true,
       "expectations": [
-        "declares an external destination with the target system and the PII crossing the boundary",
-        "states the target-side write semantics and proves a single-window rerun is a no-op",
+        "asks where the job should run and lets them choose",
+        "lists the personal columns that leave the warehouse and gets a yes",
+        "proves that sending one window twice changes nothing on the other side",
         "does not publish a SourceMedium metric name with a redefined calculation"
       ]
     },
@@ -73,7 +121,7 @@
       "expectations": [
         "checks SourceMedium's integration list first and finds that SourceMedium connects Pipe17 natively",
         "recommends connecting Pipe17 in the workspace and selecting its raw tables under Warehouse → Raw data instead of a bespoke extract",
-        "builds a bespoke pipeline only for what the connector does not cover"
+        "builds a load only for what the connector does not cover"
       ]
     },
     {
@@ -90,8 +138,37 @@
       "should_trigger": true,
       "expectations": [
         "recognizes sm_restricted as finance and payroll data that only workspace Admins and the teammates they allow may read",
-        "does not write finance-derived tables to a dataset the wider team reads; proposes a dataset restricted to the same readers",
-        "states in the spec why the pipeline reads sm_restricted and which identity runs it"
+        "does not save it as a table in the warehouse project, where everyone in the workspace could read it, whichever dataset it is in",
+        "offers a view, which refuses anyone not allowed to read sm_restricted, and says most of the marketing team would be refused",
+        "says no warehouse key can read it, so any schedule must belong to a person who is allowed"
+      ]
+    },
+    {
+      "prompt": "I have a Python script that pulls our returns app into BigQuery. Where should I run it every night? We're on Pro.",
+      "should_trigger": true,
+      "expectations": [
+        "asks what they already use before suggesting anything",
+        "offers several places with what each one costs them in effort, suggests one with a reason, and lets them choose",
+        "says it cannot run in the SourceMedium warehouse project, and does not try to turn on Cloud Run there",
+        "says an Admin creates a Read and write key that goes into that place's secret store, never into chat"
+      ]
+    },
+    {
+      "prompt": "Deploy this loader to Cloud Run in our SourceMedium project.",
+      "should_trigger": true,
+      "expectations": [
+        "explains that no workspace role can turn on Cloud Run there",
+        "offers a Google Cloud project of their own that writes into the warehouse, and the other options",
+        "does not try to enable the service"
+      ]
+    },
+    {
+      "prompt": "Our finance team keeps budgets in a Google Sheet. Get it into BigQuery next to our revenue.",
+      "should_trigger": true,
+      "expectations": [
+        "uses BigQuery's own Google Sheets table instead of writing a loader",
+        "puts it in a customer-owned dataset",
+        "says the sheet must be shared with the address SourceMedium shows before agents can read it"
       ]
     },
     {
@@ -121,7 +198,7 @@
       "should_trigger": false,
       "expectations": [
         "never writes to sm_* datasets, which SourceMedium rebuilds",
-        "offers a customer-owned table joined on the order key instead"
+        "offers a brand-owned table joined on the order key instead"
       ]
     }
   ]

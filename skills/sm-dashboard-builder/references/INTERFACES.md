@@ -1,81 +1,18 @@
 # Interfaces
 
-HTML is the default output. Use other interfaces when the user asks or when the
-dashboard must be refreshable inside an existing BI tool.
+What each place needs from SourceMedium's data. Build where the person asked. For a page
+in Claude, ChatGPT, or another AI tool, read `LIVE_DASHBOARDS.md`.
 
-## HTML Default
+If they ask where to put it:
 
-Use a manifest-driven standalone HTML dashboard:
-
-- Embed query results as JSON.
-- Embed chart specs/config next to the data. The bundled HTML builder expects
-  Vega-Lite specs, but custom HTML may use another chart library.
-- Include SQL receipts and data freshness.
-- Use the smallest renderer that fits the target. For the bundled builder this
-  means CDN scripts for `vega`, `vega-lite`, and `vega-embed` unless offline
-  output is requested.
-- Do not add fake filters. If controls are not wired to data, present scope as
-  static context.
-- Treat standalone HTML as a point-in-time artifact unless a real refresh path
-  is implemented.
-
-Best for:
-
-- Fast operator dashboard drafts
-- Shareable analysis artifacts
-- Local development in Claude Code/Codex
-- Auditable dashboards where SQL is visible
-
-Not best for:
-
-- Large raw datasets that require browser-side aggregation
-- Dashboards that need governed, scheduled refresh
-- Dashboards where row-level permissions must be enforced in the BI layer
-
-## Live Dashboard in Claude or ChatGPT
-
-Claude (with Claude Data) and ChatGPT (as a Site) can save a dashboard that
-keeps calling the SourceMedium MCP. Each person who opens it reads through
-their own SourceMedium connection and sees only what they already can, so no
-warehouse key is involved. Claude's live sharing (beta) is the exception: its
-viewers need no SourceMedium connection of their own, so they are not limited
-to what they could see themselves. Share such a dashboard only with people who
-may see all of its data. A ChatGPT Site needs a Business, Enterprise or Edu
-workspace with SourceMedium added as a workspace plugin, and gets no
-SourceMedium data when shared outside that workspace. Setup steps:
-https://docs.sourcemedium.com/onboarding/analytics-tools/claude-and-chatgpt-dashboards
-
-Define metric contracts and validate each query first, as for HTML. The
-manifest and HTML builder do not render live pages, so keep the SQL receipt
-visible on each chart instead. Then build the page to these rules:
-
-- Back each chart with `query_metrics` whenever it can answer. It also answers
-  viewers whose data access is limited to selected brands, and its `sql` is the
-  query to show for the chart.
-- Use `run_bigquery_sql` only for charts `query_metrics` cannot answer, such as
-  the cross-table MER and CAC or a custom calculation, and never label a custom
-  calculation as a SourceMedium metric. A viewer limited to selected brands
-  gets `QUERY_SCOPE_DENIED` there: show that refusal on the chart, never a zero
-  or a blank.
-- Expect repeated calls. Opening or refreshing the page can repeat every tool
-  call, and the host may cache or combine identical ones. Keep each query
-  bounded by date and aggregated.
-- A warehouse call returns at most 5,000 rows and about 150 KB. Aggregate in
-  SQL to the grain the chart shows, return several series from one query
-  instead of one call per series, and label any chart whose result came back
-  truncated.
-- To load more rows, page code may call `run_bigquery_sql` again with the same
-  `sql` and the `next_cursor` it returned. Start from a fresh query on every
-  load and never save a cursor in the page: it works only for the viewer who
-  ran the query, for about a day.
-- Do not save warehouse rows in the page. Rows saved in a ChatGPT Site's own
-  database are a copy outside SourceMedium's access checks, and the Site's
-  editors can read them. Save only totals, and only when needed.
-- Never put a password, key or token in the page or the prompt. Each viewer's
-  sign-in is the access.
-- Show the date the data runs through. In a ChatGPT Site, **Refresh now**
-  reloads through the visitor's connection; a scheduled refresh cannot use it,
-  so do not rely on one for SourceMedium data.
+| They want | A good fit |
+|---|---|
+| Something quick, for themselves or a few people | The AI tool they already use, if its pages can read SourceMedium |
+| A team dashboard people can filter and extend | The hosted Metabase |
+| A view inside a BI tool they already use | That tool |
+| A custom page that lasts, in code | Their copy of the Reporting App |
+| The same numbers sent every day or week | An Insights report, set up in the workspace |
+| One file, as of today | An HTML snapshot |
 
 ## BI Tools and Plans
 
@@ -83,8 +20,8 @@ BI tools that take a service account key file, such as Metabase, connect with
 an app credential. A workspace editor or admin creates one in **Dashboards**,
 under **Run it yourself**, on Foundation or Pro. The key reads every dataset in
 a dedicated warehouse, or the datasets granted to the workspace on the shared
-one, so the BI tool's own permissions decide who sees what. Store and channel
-filters navigate; they do not restrict access.
+one, except finance and payroll tables. So the BI tool's own permissions decide who
+sees what. Store and channel filters navigate; they do not restrict access.
 
 Tools that sign in with a person's own Google account use that person's
 warehouse access: limited dataset-level access on Foundation, and the dedicated
@@ -157,18 +94,37 @@ For Data Studio specifically, keep data-source tables narrow and dashboard
 friendly. Avoid requiring complex calculated fields in the UI when BigQuery SQL
 can compute them accurately.
 
-## Embedded App / React
+## In Code
 
-If building an app instead of standalone HTML:
+In a codebase that already exists, use its chart library, keep queries apart from
+components, and check the rendered page in a browser.
 
-- Keep SQL/result contracts separate from presentation components.
-- Use a chart library intentionally: the project's existing library first, or
-  Vega-Lite, ECharts, Recharts, Observable Plot, Chart.js, or similar when
-  starting from scratch.
-- Preserve SQL receipts and metric definitions in a developer/debug panel or
-  downloadable artifact.
-- Validate rendered charts in a browser; nonblank canvas/SVG and readable text
-  are required.
-- To extend SourceMedium's Next.js App, work in the customer's copy of the
-  public template (https://github.com/source-medium/sm-app-template) and
-  follow its README and `AGENTS.md`.
+For a new app, start from SourceMedium's
+[public template](https://github.com/source-medium/sm-app-template), not an empty project.
+It has sign-in, store filters, metric definitions, and its own guide for agents.
+SourceMedium already hosts a copy for each active workspace, so check whether one of its
+reports answers the question first. To change that copy:
+
+- An Admin or Editor connects it under **Dashboards → Customize the code**. Every
+  push then builds a private preview with their data, and nothing goes live until
+  someone publishes it.
+- The hosted app updates itself until its code is connected. After that, the brand pulls
+  in SourceMedium's updates.
+- Follow the repository's `AGENTS.md` and its own skills, which cover adding a
+  page and reading data. Reuse its query, chart, and date helpers. The numbers
+  then match the app's other pages.
+- To see real data locally, run `pnpm signin`, then `pnpm dev`.
+
+[Reporting App guide](https://docs.sourcemedium.com/onboarding/analytics-tools/reporting-app-hosted-by-sourcemedium)
+
+## HTML Snapshot
+
+A single file showing the data as of the day it was built. Good for a one-time
+review or an attachment. Not for anything people will reopen next week, for large
+detail tables, or for viewers who may each see different data.
+
+- Embed aggregated results only. Anyone with the file can read them all.
+- Label it with the date the data runs through.
+- Add no controls that do nothing.
+- The bundled builder renders Vega-Lite from a CDN, so the page needs a network
+  connection.

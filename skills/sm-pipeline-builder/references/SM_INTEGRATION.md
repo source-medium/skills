@@ -1,6 +1,6 @@
 # Integrating with SourceMedium Data
 
-Bespoke pipelines live next to SourceMedium-managed data, not inside it.
+Everything this skill builds lives next to SourceMedium-managed data, not inside it.
 This file is the boundary contract: what SourceMedium already provides, what
 you may read, what you must not write, and which join keys and flags keep
 your tables consistent with ours.
@@ -57,8 +57,8 @@ your tables consistent with ours.
   Ask your SourceMedium team before building a pipeline on them, and pin the
   columns you read with a check that fails loudly when they move.
 - Resolve dataset names from the live warehouse per project, never from
-  memory: the `sm-bigquery-analyst` doctor script or the SourceMedium MCP's
-  `get_data_context` prints them. Pass them to the pipeline as parameters.
+  memory: the SourceMedium MCP's `get_data_context` lists them, and so does the
+  `sm-bigquery-analyst` doctor script. Pass them to the pipeline as parameters.
 - Before the first write, list what already exists with
   `INFORMATION_SCHEMA.SCHEMATA` and `INFORMATION_SCHEMA.TABLES` and confirm the
   destination is yours. On a dedicated warehouse,
@@ -129,13 +129,18 @@ SourceMedium support to turn it on.
   turns it on. There, anyone with project-wide BigQuery read can read it, and
   each copy removes table-level access, so protection belongs on the
   dataset, not its tables.
-- A pipeline that reads `sm_restricted`:
-  - says why in the spec, and runs as an identity allowed to read it;
-  - writes derived tables only to a dataset whose readers are restricted to
-    the same people, protected at the dataset level;
-  - never joins finance or payroll fields into a mart the wider team reads,
-    and never publishes them out of the warehouse without the same review
-    as PII.
+- **Build on it with views, not tables.** Everyone in the workspace can read every
+  other dataset in the warehouse project, and so can its keys. A table made from
+  `sm_restricted` would show finance and payroll data to all of them. A view does
+  not: BigQuery checks each reader against `sm_restricted`, and refuses anyone who
+  is not allowed.
+- If it must be a table, put it in a Google Cloud project the brand controls, with
+  only the same people able to read it.
+- **No warehouse key can read `sm_restricted`**, and neither can an account under
+  **Team → Outside access**. A scheduled query runs as the person who made it, so an
+  allowed person makes it.
+- Say beside the code why it reads this data. Sending it out of the warehouse needs
+  the same yes as personal data.
 - Teammates who are not allowed finance and payroll data keep everything else
   their brand choice gives them, including custom tables and notes: only
   `sm_restricted` stays out of their reach. A partner agency's agents never
@@ -161,27 +166,24 @@ SourceMedium support to turn it on.
   join key is provably 1:1.
 - For order analyses, filter `is_order_sm_valid = TRUE`; without it your
   totals will not reconcile to any SourceMedium surface. It also drops fully
-  refunded orders and every channel other than `online_dtc`, `amazon`,
-  `tiktok_shop`, `retail`, and `wholesale`, which matters when your side
-  carries those orders.
+  refunded orders and channels that do not count, which matters when your side
+  carries those orders. The
+  [definition](https://docs.sourcemedium.com/help-center/core-concepts/data-definitions/is-order-sm-valid)
+  has the current channels. Do not copy the list into a model.
 - Use `order_net_revenue` for revenue unless the metric contract says
   otherwise, and prefer `*_local_datetime` columns for date logic so your
   day boundaries match SourceMedium reporting.
 
 ## 6. Metrics stay canonical
 
-- SourceMedium metrics are the source of truth unless the pipeline spec
+- SourceMedium metrics are the source of truth unless the brand
   explicitly defines a custom metric from customer-owned data, and then the
   custom metric gets a different name, never a shadowed one.
 - Resolve metric names through `dim_semantic_metric_catalog` rather than
   guessing columns. Its `calculation` column is documentation, not runnable
   SQL: apply the metric's `filter_condition` (written in the customer tables'
   column names), rebuild ratios from
-  `dependent_metrics`, and aggregate each side before dividing. If the
-  `sm-dashboard-builder` skill is installed, the file at
-  `sm-dashboard-builder/assets/metric_contract_template.json` (in that skill's
-  directory, not this one) is the right shape for writing down name, formula,
-  source table, grain, filters, and timezone.
+  `dependent_metrics`, and aggregate each side before dividing.
 - Enumerated values (channel, platform, status) are discovered with
   `SELECT DISTINCT` first, then matched exactly. Never encode a guessed
   category string into a join or filter.
@@ -205,7 +207,7 @@ SourceMedium support to turn it on.
 - If your pipeline must run before SourceMedium's daily publish, build
   against yesterday's closed data explicitly and say so. Depending on
   same-day SourceMedium partitions is depending on a schedule you don't own.
-- Your pipeline's own freshness checks (per `references/DATA_QUALITY.md`)
+- Your pipeline's own freshness checks (`LOAD_OUTSIDE_DATA.md`)
   cover your tables; SourceMedium freshness is an input fact, not your
   failure. When a join produces short totals, check SourceMedium's freshness
   before debugging your extract.

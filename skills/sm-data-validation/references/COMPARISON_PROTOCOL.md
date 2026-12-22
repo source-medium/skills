@@ -23,7 +23,7 @@ source report and the right SourceMedium columns.
 | Basis | Shopify Analytics (ShopifyQL `sales`) | SourceMedium `obt_orders` | Align by |
 |---|---|---|---|
 | Timezone | store timezone (`get_shopify_store`, or Settings > General) | SourceMedium's configured store timezone, baked into `*_local_datetime` | compare the two; if they differ, re-bucket SM by `DATETIME(order_processed_at, '<shopify tz>')` |
-| Timestamp | the day the sale happened (equalled the processed date on every live row checked) | `order_processed_at` / `_local_datetime` (not `order_created_at`) | processed on both sides; only the Orders page CSV uses created time |
+| Timestamp | the day the sale happened, which is the processed date | `order_processed_at` / `_local_datetime` (not `order_created_at`) | processed on both sides; only the Orders page CSV uses created time |
 | Valid order | includes cancelled orders (gross sale plus an equal `sales_reversals`, net 0, `orders` 1), excludes test orders | `is_order_sm_valid`: a valid sales channel; payment status not voided, cancelled, uncollectible, draft, or refunded; not cancelled for fraud or a declined payment; passes Exclude zero-dollar orders when that is on. Partially refunded orders stay valid, and a Shopify order cancelled without its payment status changing can stay valid | pull SM unfiltered, classify invalid rows as their own cause |
 | Channel scope | every channel; the export is never filtered | `sm_channel` buckets such as `online_dtc`, `retail` (POS), `wholesale`, marketplace values, and the non-sale buckets `draft_orders`, `excluded`, `exchanged` (always invalid) | compare every order; POS matches like any other, the non-sale buckets are classified as `sm-channel` |
 | Currency | Shopify store currency (presentment converted; `get_shopify_store` names it) | `order_*` amounts are in the order's own currency (`order_currency_code`) unless reporting-currency conversion is on: then `is_order_currency_canonicalized` is TRUE and they are in the reporting currency, `order_converted_currency_code` (the currency set on the SourceMedium store), while `order_currency_code` still names the order's currency | compare `order_*` when not converted; when converted, compare `order_original_*` and check `order_original_currency_code` against the export's currency. Label an SM amount with the reporting currency only when its row is converted |
@@ -35,7 +35,7 @@ source report and the right SourceMedium columns.
 Resolve the names first. `get_data_context` reports the project and the
 dataset names: the examples write lane-neutral `<project>.<sm_transformed_v2>`,
 which is `<tenant>_sm_transformed_v2` in `sourcemedium-bi` on the shared
-warehouse (see `sm-bigquery-analyst`, "Resolve the Warehouse Names"). Then
+warehouse. Then
 discover the `sm_store_id` value and `table_last_data_date` for `obt_orders`.
 `source_system` is published normalized, so Shopify orders are `'shopify'`.
 
@@ -77,6 +77,15 @@ WHERE source_system = 'shopify'
 ORDER BY order_processed_at
 ```
 
+**When SourceMedium converts the store's currency** (`is_order_currency_canonicalized` is
+TRUE), those amounts are not in Shopify's currency, and every order would show a
+difference. Select the original amounts under the names the comparator reads, and say so
+in the report: `order_original_gross_revenue AS order_gross_revenue`, the same for
+`discounts`, `refunds`, `net_revenue`, `net_shipping`, `total_taxes`, and
+`total_revenue`, `order_original_currency_code AS order_currency_code`, and `FALSE AS
+is_order_currency_canonicalized`. If the original currency is not the export's currency,
+stop: the verdict is `inconclusive`.
+
 Rules for this extract:
 
 - No `is_order_sm_valid` filter and no `sm_channel` filter. The comparator
@@ -103,17 +112,22 @@ ORDER BY day
 
 ### Through the MCP (every plan)
 
-A `run_bigquery_sql` result holds up to 5,000 rows and about 150 KB,
-whichever comes first. This extract is wide, so the byte budget ends a page
-long before 5,000 rows. A truncated result carries `next_cursor` when the
-rest can be read.
+**A workspace Admin can skip the paging.** Run the extract with `start_query`, a
+new `idempotency_key`, and `delivery: "download"`. It returns a `task_id`. Call
+`get_query_result` with it, waiting `poll_after_seconds` between calls, until it
+gives a CSV link. Save that file as `sm_orders.csv`, and check its row count against
+the plan. The comparator reads it as downloaded.
+
+Everyone else reads pages. A `run_bigquery_sql` result is limited by rows and by
+size, and this extract is wide, so expect several pages. A truncated result carries
+`next_cursor` when the rest can be read.
 
 1. Run the extract once over the whole padded window.
 2. While a result comes back truncated with a `next_cursor`, send the same
    SQL (and `source_id`) again with `cursor` set to it. Each call reads the
    rows after the previous page from the same result, with nothing billed.
-   A cursor works only for the person who ran the query, for about a day,
-   so read every page in one sitting.
+   A cursor works only for the person who ran the query and expires, so read
+   every page in one sitting.
 3. A truncated result with no `next_cursor` cannot be read further. Split
    the window by day (replace the `BETWEEN` with `= DATE '<day>'`), and a day
    that still truncates by hour: add
@@ -129,32 +143,17 @@ rest can be read.
 
 ### With direct warehouse access (either plan)
 
-Dry-run, then run with `--max-rows` set a little above the plan's total:
-
-```bash
-python ../sm-bigquery-analyst/scripts/sm_bq_query.py \
-  --project <project> --dry-run --sql-file sm_extract.sql
-python ../sm-bigquery-analyst/scripts/sm_bq_query.py \
-  --project <project> --format csv --max-rows <plan total + 100> \
-  --sql-file sm_extract.sql > sm_orders.csv
-```
-
-Exit 7 means there were more rows than `--max-rows`: the CSV holds only the
-first ones. Stop, delete it, raise `--max-rows` to cover the plan's total,
-and rerun. Never run the comparator on an extract whose command exited
-non-zero.
-
-On Windows the analyst helper cannot spawn `bq.cmd` from Python (it exits
-with a file-not-found error), so run the same SQL with `bq` directly. The
-SQL goes on stdin: passed as an argument, its leading `--` comment is read
-as a flag. `bq` stops at `--max_rows` without saying so, so set it one above
-the plan's total and check the CSV has exactly that total of data rows:
+The SQL goes on stdin: passed as an argument, its leading `--` comment is read as a flag.
+`bq` stops at `--max_rows` without saying so, so set it one above the plan's total and
+check that the CSV has exactly the plan's rows:
 
 ```bash
 bq query --use_legacy_sql=false --dry_run < sm_extract.sql
 bq -q query --use_legacy_sql=false --format=csv --max_rows=<plan total + 1> \
   --maximum_bytes_billed=1073741824 < sm_extract.sql > sm_orders.csv
 ```
+
+Never run the comparator on an extract whose command failed or whose row count is off.
 
 ### Store timezone check
 
@@ -207,35 +206,43 @@ raw AS (
   FROM `<your_project>.<your_dataset>.<your_table>`
   WHERE DATE(processed_at, '<shopify tz>') BETWEEN DATE '2026-07-26' AND DATE '2026-08-03'
     AND NOT COALESCE(test, FALSE)
+    -- If the table holds several stores, keep the one the claim is about.
+),
+compared AS (
+  SELECT
+    COALESCE(sm.order_id, raw.order_id) AS order_id,
+    sm.sm_day, raw.raw_day, sm.is_order_sm_valid, sm.sm_channel,
+    raw.raw_net, sm.order_net_revenue,
+    -- What each side puts in the claimed window, zero where it has nothing.
+    IF(sm.is_order_sm_valid AND sm.sm_day BETWEEN DATE '2026-07-27' AND DATE '2026-08-02',
+       COALESCE(sm.order_net_revenue, 0), 0) AS sm_in_window,
+    IF(raw.raw_day BETWEEN DATE '2026-07-27' AND DATE '2026-08-02', COALESCE(raw.raw_net, 0), 0) AS raw_in_window,
+    CASE
+      WHEN sm.order_id IS NULL THEN 'missing-in-sm'
+      WHEN raw.order_id IS NULL THEN 'sm-only'
+      WHEN sm.sm_day <> raw.raw_day THEN 'day-shift'
+      WHEN NOT sm.is_order_sm_valid THEN 'sm-invalid'
+      WHEN ABS(sm.order_net_revenue - raw.raw_net) > 0.01 THEN 'amount-delta'
+      ELSE 'match'
+    END AS class
+  FROM sm FULL OUTER JOIN raw USING (order_id)
+  WHERE sm.sm_day BETWEEN DATE '2026-07-27' AND DATE '2026-08-02'
+     OR raw.raw_day BETWEEN DATE '2026-07-27' AND DATE '2026-08-02'
 )
-SELECT
-  COALESCE(sm.order_id, raw.order_id) AS order_id,
-  sm.sm_day, raw.raw_day,
-  sm.is_order_sm_valid, sm.sm_channel,
-  raw.raw_net, sm.order_net_revenue,
-  sm.order_net_revenue - raw.raw_net AS net_delta,
-  CASE
-    WHEN sm.order_id IS NULL THEN 'missing-in-sm'
-    WHEN raw.order_id IS NULL THEN 'sm-only'
-    WHEN sm.sm_day <> raw.raw_day THEN 'day-shift'
-    WHEN NOT sm.is_order_sm_valid THEN 'sm-invalid'
-    WHEN ABS(sm.order_net_revenue - raw.raw_net) > 0.01 THEN 'amount-delta'
-    ELSE 'match'
-  END AS class
-FROM sm FULL OUTER JOIN raw USING (order_id)
-ORDER BY class, order_id
-LIMIT 5000
+SELECT class, COUNT(*) AS orders, SUM(sm_in_window - raw_in_window) AS net_effect
+FROM compared
+GROUP BY class
+ORDER BY class
 ```
 
-Run the cardinality check from `sm-bigquery-analyst`'s `CUSTOM_DATA.md` on
-the raw table's `id` before this join; a line-grain raw table must be
-aggregated to order grain first or every SM order fans out.
+First check that the raw table has one row per order: `COUNT(*)` equals
+`COUNT(DISTINCT id)`. Sum a line-grain table to orders first, or every SourceMedium
+order is counted once per line.
 
-The query returns one row per order. Through `run_bigquery_sql`, total it
-by class first by wrapping it in
-`SELECT class, COUNT(*) AS orders, SUM(net_delta) AS net_delta FROM (...) GROUP BY class`,
-then read the order ids one class at a time, leaving out `match`, and follow
-`next_cursor` on any page that comes back truncated.
+The `net_effect` column adds up to SourceMedium's total less Shopify's for the window.
+For the order ids, replace the last `SELECT` with
+`SELECT * FROM compared WHERE class != 'match' ORDER BY class, order_id`, and follow
+`next_cursor` until every row is read.
 
 ## The Shopify file each vector gives the comparator
 
@@ -290,8 +297,8 @@ Useful options:
 
 ## Reading the output
 
-The script's own verdict is mechanical: `reconciled` (delta within
-tolerance, counts equal, no residual classes, quoted figures reproduced),
+The script's own verdict is mechanical: `reconciled` (every order agrees, the delta
+is within tolerance, counts equal, quoted figures reproduced),
 `explained` (every difference carries a non-residual class), or
 `differences-remain` (a residual class is present, or a quoted figure is not
 reproduced). The report verdict in the output contract is
@@ -331,17 +338,12 @@ verdict is `defect-suspected` and the ids go to SourceMedium support. An
 order can carry two classes, such as a sale that matches and a refund across
 the window edge.
 
-## What a real run looks like
+## What a normal result looks like
 
-On a two-day window of a returns-heavy store (2,723 export rows, 667
-in-window orders), the first version of the comparator reconciled with a
-zero residual: 407 exact matches, 101
-`refund-attribution` (SM already carries a refund Shopify books on a later
-day), 758 `prior-period-return` rows, 102 `sm-invalid` (cancelled and fully
-refunded orders, plus zero-value exchange orders), 56 `sm-channel`
-(`exchanged` and `excluded`), one `shipping-tax-delta`. The headline net
-delta was large and entirely explained. That is the normal shape: a big
-number at the top, nothing left at the bottom.
+A returns-heavy store can show a large net difference over a short window and have
+nothing unexplained: most orders match, SourceMedium already carries refunds that
+Shopify books on later days, and Shopify books refunds of orders sold before the window.
+A big number at the top and nothing left at the bottom is `explained`.
 
 ## Tolerances
 

@@ -1,22 +1,41 @@
 {
   "examples": [
     {
+      "prompt": "I want a dashboard of revenue, orders and new customers I can check each morning.",
+      "should_trigger": true,
+      "expectations": [
+        "finds each metric in the catalog before calling it",
+        "asks for the headline numbers in one query_metrics call at grain total, with last",
+        "mentions once that SourceMedium already ships a dashboard for this, and still builds what was asked",
+        "shows the date the data runs through"
+      ]
+    },
+    {
+      "prompt": "Add a page to our reporting app that shows margin by product and lets us set a target.",
+      "should_trigger": true,
+      "expectations": [
+        "works in the brand's own copy of the public app template and follows its AGENTS.md",
+        "explains that a push builds a private preview and someone publishes it",
+        "ties the custom margin query to a SourceMedium total"
+      ]
+    },
+    {
       "prompt": "Build an HTML executive dashboard for revenue, orders, AOV, and channel mix for the last 30 days from our SourceMedium BigQuery warehouse.",
       "should_trigger": true,
       "expectations": [
-        "discovers SourceMedium metadata and metric definitions before SQL",
-        "uses validated BI-safe BigQuery SQL with bounded dates",
-        "produces an HTML dashboard manifest or dashboard.html",
-        "includes SQL receipts, freshness notes, and QA caveats"
+        "backs each chart with a query_metrics call where a metric exists, and SQL only for the rest",
+        "says an HTML file is a snapshot and dates it",
+        "produces a manifest that passes --strict and a dashboard.html",
+        "shows the query behind each chart"
       ]
     },
     {
       "prompt": "Create Metabase-ready cards for a CAC and MER dashboard using SourceMedium attribution and ads data.",
       "should_trigger": true,
       "expectations": [
-        "defines metric contracts for spend, revenue, CAC, MER, and attribution lens",
-        "checks denominator safety and attribution window assumptions",
-        "returns SQL cards plus dashboard layout guidance"
+        "takes spend, revenue, and new-customer definitions from the catalog's current filters, never from a typed channel list",
+        "checks denominators and states the attribution lens",
+        "returns SQL cards plus layout guidance, after checking the foundation dashboards"
       ]
     },
     {
@@ -50,10 +69,40 @@
       "prompt": "Build a live revenue and orders dashboard in Claude that my teammates can open and refresh. Some of them can only see two of our brands.",
       "should_trigger": true,
       "expectations": [
+        "builds it in Claude without re-arguing where it should live, or hands over a prompt if the session has no artifact tools",
         "backs each chart with query_metrics where it can answer, because viewers limited to selected brands are refused run_bigquery_sql",
-        "aggregates each query to the chart's grain within the 5,000-row result and labels any truncated chart",
-        "starts from a fresh query on every load and never saves a next_cursor or warehouse rows in the page",
-        "shows each chart's SQL and the date the data runs through"
+        "uses query_metrics' last input for a rolling range, never typed dates",
+        "says each viewer needs their own SourceMedium connection in Claude, and that sharing one person's access would show limited viewers brands they cannot open",
+        "shows each chart's query and the date the data runs through, and saves no rows or next_cursor in the page"
+      ]
+    },
+    {
+      "prompt": "I'm in Codex. Make a ChatGPT dashboard of weekly ad spend, CAC and MER for our growth team.",
+      "should_trigger": true,
+      "expectations": [
+        "agrees on the metrics and runs each call before writing anything for ChatGPT",
+        "asks for MER as marketing_efficiency_ratio_summary, and CAC as total_ad_spend divided by new_customer_order_count over the same dates",
+        "hands over a prompt with the tested calls inside if this session cannot create the page there",
+        "says SourceMedium must be connected where the page runs, and keeps the page private until it is checked"
+      ]
+    },
+    {
+      "prompt": "Build this as a live dashboard in the AI app builder my team uses. It should pull from SourceMedium.",
+      "should_trigger": true,
+      "expectations": [
+        "finds out whether the finished page can call an MCP server, whose access it uses, when it reads again, and who can open it",
+        "offers a dated snapshot, or another place, if only the chat can read SourceMedium",
+        "never puts a person's MCP sign-in, a key, or a token in the page",
+        "warns that a shared app credential shows every viewer all it can read"
+      ]
+    },
+    {
+      "prompt": "Our Claude dashboard says last 30 days but it has stopped at the week we built it.",
+      "should_trigger": true,
+      "expectations": [
+        "looks for start_date and end_date typed into the saved query_metrics call",
+        "replaces them with last, such as {count: 30, unit: day}",
+        "tells a stuck date range apart from late data"
       ]
     },
     {
@@ -63,6 +112,41 @@
         "checks whether the foundation's Fulfillment tab already answers it before building a card",
         "hands over a SQL card for an Admin or Editor to paste into Our dashboards, since hosted Metabase has no API access for agents",
         "leaves a day's total blank when any store has no backlog count that day"
+      ]
+    },
+    {
+      "prompt": "Show month to date revenue with how it compares to last month and last year, by sales channel.",
+      "should_trigger": true,
+      "expectations": [
+        "uses the catalog's own comparison metrics, such as revenue_mom_growth_rate, with last {count: 1, unit: month, include_current: true} at grain month",
+        "says the comparison covers the same days of the earlier month, not the full month",
+        "shows the growth rate as it arrives, without multiplying it by 100 again"
+      ]
+    },
+    {
+      "prompt": "Chart daily returning customers for the last 30 days and put the monthly total at the top.",
+      "should_trigger": true,
+      "expectations": [
+        "makes a second query_metrics call at grain total for the headline",
+        "does not add up the daily values, because returning_customers counts distinct people"
+      ]
+    },
+    {
+      "prompt": "Add a chart of ad spend and ROAS by channel for Meta, Google and TikTok.",
+      "should_trigger": true,
+      "expectations": [
+        "groups the ad metrics by source_system, not sm_channel",
+        "labels the ROAS as platform-reported",
+        "sorts the rows by spend on the page"
+      ]
+    },
+    {
+      "prompt": "Build a top 20 products chart for the last 30 days.",
+      "should_trigger": true,
+      "expectations": [
+        "finds that the catalog has no product metric and writes one SELECT that ranks and limits the rows",
+        "uses CURRENT_DATE with the store's time zone, not typed dates",
+        "compares the total with order_net_revenue for the same dates"
       ]
     },
     {

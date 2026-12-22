@@ -50,8 +50,7 @@ Pick whichever applies; the assistant tries them in this order.
   (https://docs.sourcemedium.com/product-tours/reconnect-data-source). The
   store owner, an Administrator, or staff with the **Manage and install apps
   and channels** permission can do it.
-- If you started your assistant's session before 2026-12-03, start a new
-  one so it sees SourceMedium's current Shopify tools.
+- If your assistant cannot see SourceMedium's Shopify tools, start a new session.
 
 **B. Your Shopify orders already sit in a BigQuery table**
 

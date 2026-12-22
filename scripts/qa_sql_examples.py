@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run every SourceMedium SQL example the skills ship against a live warehouse.
+"""Check every SQL and query_metrics example the skills ship against a live warehouse.
 
 Each example is dry-run (it must parse as a SELECT over real tables and
 columns) and then executed under a bytes cap; its first row must carry at least
@@ -12,8 +12,14 @@ analyst scripts do:
 
     `<project>.<sm_transformed_v2>.obt_orders`
 
+`<filter:some_metric>` stands for that metric's filter in the live catalog, so
+an example never carries its own copy of a definition SourceMedium can change.
+
 Examples that name operator-owned tables (`<your_project>`, `<join_key>`, ...)
 cannot run here and are skipped by name.
+
+A ```json example with `metrics` is a query_metrics call. Its metrics must be in the
+live catalog and share one table, and its columns must be on that table.
 
     python scripts/qa_sql_examples.py --project sm-democo
     python scripts/qa_sql_examples.py --project sourcemedium-bi --tenant <tenant> --names-only
@@ -28,6 +34,8 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +44,7 @@ sys.path.insert(0, str(ROOT / "skills" / "sm-bigquery-analyst" / "scripts"))
 from sm_bq_common import BqError, dry_run, execute, resolve_layout  # noqa: E402
 
 PLACEHOLDER_RE = re.compile(r"<[a-z_][a-z0-9_]*>")
+FILTER_RE = re.compile(r"<filter:([a-z0-9_]+)>")
 # Names an operator fills in from their own warehouse. An example that uses one
 # has nothing to run against here. Any other unresolved name is a bug.
 OPERATOR_PLACEHOLDERS = {
@@ -44,6 +53,10 @@ OPERATOR_PLACEHOLDERS = {
     "<order_id>",
 }
 MAX_BYTES = 2 * 1024**3
+# The demo warehouse is not published by the jobs that write this log, so it
+# holds no success rows. Its examples are dry-run there, never row-checked.
+NO_ROWS_IN_DEMO = {"obt_data_movement_job_logs_v1"}
+WORKERS = 6
 
 
 def sql_examples() -> list[tuple[str, str]]:
@@ -79,9 +92,67 @@ def split_statements(block: str) -> list[str]:
     statements = []
     for part in re.split(r";\s*\n|\n\s*\n(?=\s*--)", block):
         body = re.sub(r"--.*?$", "", part, flags=re.MULTILINE).strip().rstrip(";")
+        # A view or table example is checked by the query it saves. Nothing is created.
+        # One that reads an earlier step's table (no backticks) has nothing to check alone.
+        saved = re.sub(r"^CREATE\b.*?\bAS\s+(?=(?:SELECT|WITH)\b)", "", body, flags=re.IGNORECASE | re.DOTALL)
+        if saved != body and "`" not in saved:
+            continue
+        body = saved
         if re.match(r"^(SELECT|WITH)\b", body, re.IGNORECASE) and re.search(r"\bFROM\b", body, re.IGNORECASE):
             statements.append(body)
     return statements
+
+
+def metric_filters(project: str, location: str | None, catalog: str, names: set[str]) -> dict[str, str]:
+    if not names:
+        return {}
+    listed = ", ".join(f"'{name}'" for name in sorted(names))
+    rows, _ = execute(
+        project, location,
+        f"SELECT metric_name, filter_condition FROM `{catalog}` WHERE metric_name IN ({listed})",
+        max_bytes_billed=MAX_BYTES, max_rows=1000,
+    )
+    return {row["metric_name"]: row["filter_condition"] for row in rows if row["filter_condition"]}
+
+
+def metric_calls() -> list[tuple[str, dict]]:
+    found: list[tuple[str, dict]] = []
+    for path in sorted((ROOT / "skills").rglob("*.md")):
+        for i, block in enumerate(re.findall(r"```json\n(.*?)```", path.read_text(encoding="utf-8"), re.DOTALL)):
+            call = json.loads(block)
+            if "metrics" in call:
+                found.append((f"{path.relative_to(ROOT)} json block {i + 1}", call))
+    return found
+
+
+def check_metric_calls(project: str, location: str | None, datasets: dict[str, str]) -> list[str]:
+    """Return one failure message per query_metrics example the catalog would refuse."""
+    calls = metric_calls()
+    names = sorted({name for _, call in calls for name in call["metrics"]})
+    listed = ", ".join(f"'{name}'" for name in names)
+    rows, _ = execute(
+        project, location,
+        f"SELECT metric_name, underlying_model FROM `{project}.{datasets['sm_metadata']}.dim_semantic_metric_catalog` "
+        f"WHERE metric_name IN ({listed})",
+        max_bytes_billed=MAX_BYTES, max_rows=1000,
+    )
+    tables = {row["metric_name"]: row["underlying_model"] for row in rows}
+    failures = []
+    for where, call in calls:
+        missing = [name for name in call["metrics"] if name not in tables]
+        used = {tables[name] for name in call["metrics"] if name in tables}
+        columns = [*call.get("group_by", []), *(f["column"] for f in call.get("filters", []))]
+        if missing:
+            failures.append(f"FAIL {where}\n  not in the catalog: {', '.join(missing)}")
+        elif len(used) != 1:
+            failures.append(f"FAIL {where}\n  metrics span tables: {', '.join(sorted(used))}")
+        elif columns:
+            try:
+                dry_run(project, location, f"SELECT {', '.join(columns)} FROM `{project}.{datasets['sm_transformed_v2']}.{used.pop()}`")
+            except BqError as exc:
+                failures.append(f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}")
+    print(f"{len(calls) - len(failures)} of {len(calls)} query_metrics examples match the catalog")
+    return failures
 
 
 def main() -> int:
@@ -93,48 +164,63 @@ def main() -> int:
     args = parser.parse_args()
 
     layout = resolve_layout(args.project, args.location, tenant=args.tenant)
-    names = {"<project>": args.project, **{f"<{k}>": v for k, v in layout["datasets"].items()}}
+    names = {"<project>": args.project, "<store_timezone>": "America/New_York", **{f"<{k}>": v for k, v in layout["datasets"].items()}}
     mode = "dry-run only" if args.names_only else "dry-run and execute"
     print(f"SQL examples against {args.project} ({layout['lane']} lane, {mode})")
 
-    failures = skipped = passed = 0
-    for where, sql in sql_examples():
+    examples = sql_examples()
+    filters = metric_filters(
+        args.project, args.location, f"{args.project}.{layout['datasets']['sm_metadata']}.dim_semantic_metric_catalog",
+        {name for _, sql in examples for name in FILTER_RE.findall(sql)},
+    )
+
+    def check(example: tuple[str, str]) -> tuple[str, str]:
+        """Return the outcome (passed, skipped, or failed) and what to print."""
+        where, sql = example
         if "..." in sql:
-            skipped += 1
-            continue
+            return "skipped", ""
         # Metabase native SQL carries template variables; give them a sample window.
-        sql = sql.replace("{{start_date}}", "DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)").replace("{{end_date}}", "CURRENT_DATE()")
-        resolved = sql
+        resolved = sql.replace("{{start_date}}", "DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)").replace("{{end_date}}", "CURRENT_DATE()")
         for placeholder, value in names.items():
             resolved = resolved.replace(placeholder, value)
+        unknown = {name for name in FILTER_RE.findall(resolved) if name not in filters}
+        if unknown:
+            return "failed", f"FAIL {where}\n  the catalog publishes no filter for: {', '.join(sorted(unknown))}"
+        resolved = FILTER_RE.sub(lambda match: f"({filters[match.group(1)]})", resolved)
         leftover = set(PLACEHOLDER_RE.findall(resolved))
         if leftover - OPERATOR_PLACEHOLDERS:
-            failures += 1
-            print(f"FAIL {where}\n  unknown placeholder(s): {', '.join(sorted(leftover - OPERATOR_PLACEHOLDERS))}")
-            continue
+            return "failed", f"FAIL {where}\n  unknown placeholder(s): {', '.join(sorted(leftover - OPERATOR_PLACEHOLDERS))}"
         if leftover:
-            skipped += 1
-            continue
+            return "skipped", ""
         try:
             estimate = dry_run(args.project, args.location, resolved)
             if estimate["statement_type"] != "SELECT":
                 raise BqError(f"statement type {estimate['statement_type']}")
-            if args.names_only:
-                passed += 1
-                continue
+            if args.names_only or (args.project == "sm-democo" and any(name in resolved for name in NO_ROWS_IN_DEMO)):
+                return "passed", ""
             rows, _ = execute(args.project, args.location, resolved, max_bytes_billed=MAX_BYTES, max_rows=1)
             # A scalar aggregate returns one row even when its filter matches
             # nothing, so the row must also carry a non-NULL, non-zero value.
             if not rows or not any(v not in (None, "0", "0.0", 0) for v in rows[0].values()):
                 raise BqError("returned no rows or only NULL/zero: a filter constant or table matches nothing here")
         except BqError as exc:
-            failures += 1
-            print(f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}")
-            continue
-        passed += 1
+            return "failed", f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}"
+        return "passed", ""
+
+    # Each example waits on BigQuery, so run a few at once.
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        results = list(pool.map(check, examples))
+    for _, message in results:
+        if message:
+            print(message)
+    outcomes = Counter(outcome for outcome, _ in results)
+    passed, failures, skipped = outcomes["passed"], outcomes["failed"], outcomes["skipped"]
 
     print(f"\n{passed} passed, {failures} failed, {skipped} skipped (operator-owned or illustrative)")
-    return 1 if failures else 0
+    call_failures = check_metric_calls(args.project, args.location, layout["datasets"])
+    for message in call_failures:
+        print(message)
+    return 1 if failures or call_failures else 0
 
 
 if __name__ == "__main__":

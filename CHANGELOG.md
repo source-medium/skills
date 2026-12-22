@@ -1,6 +1,52 @@
 # Changelog
 
-## Unreleased
+## December 22, 2026: MCP first
+
+The skills now read through the SourceMedium MCP by default and use direct
+BigQuery for building, and for the few reads the MCP does not cover. They are also
+much shorter: facts the live catalog and docs own are no longer copied here.
+
+**If you use CAC, MER, or new-customer SQL from an earlier version, replace it.**
+Those examples typed out three sales channels. SourceMedium now counts Walmart,
+Target, eBay, Etsy, and other marketplaces too, so the old SQL can report too few
+new customers and a CAC that is too high.
+
+**If you saved finance or payroll data as a table in your warehouse project, check it.**
+Earlier versions suggested a dataset limited to the same people. Everyone in your
+workspace can read every dataset there except `sm_restricted`, so use a view instead. It
+still checks each reader.
+
+- **Claude Code plugin.** `/plugin install sourcemedium --marketplace
+  source-medium/skills` adds all four skills and the SourceMedium connection.
+- **`sm-bigquery-analyst` 3.0.** Offers to connect the MCP when it is missing.
+  Answers by anchoring on `query_metrics`, then drilling with SQL that must add up
+  to it. CAC comes from two metric calls and a division, MER and blended ROAS from
+  one, with the refund date each one uses. Example SQL now ends on the store's own
+  yesterday, not the UTC date.
+  Covers `start_query`, CSV downloads, results by hour, AI instructions, and raw
+  tables. New guides for recurring reports and for direct BigQuery. The schema and
+  troubleshooting files are gone: the catalog and docs cover them.
+- **`sm-pipeline-builder` 2.0.** Now the one skill that writes, with a short path
+  for the common job: prove a query, save it as a view or scheduled table, test
+  it, and teach it to the team's agents. Refreshes wait for SourceMedium's data,
+  check the new build before replacing the last good table, and email when they fail.
+  Loading an outside source starts with where it will run, and lets you choose. A working
+  loader replaces the written spec and its validator.
+- **`sm-dashboard-builder` 2.0.** Now about the data behind a dashboard. A new guide gives the
+  exact MCP call for each kind of chart, from headline numbers and comparisons to ads, MER,
+  CAC, and today by the hour. It also says how to read the result: what cannot be added up,
+  which percentages are already multiplied, and what a missing row means. A second guide
+  covers any page that keeps reading SourceMedium: dates that move with `query_metrics`' new
+  `last` input, whose access viewers read with, and a ready prompt for when the agent cannot
+  build there itself. HTML is now for one-time snapshots.
+- **License.** The skills are now under Apache 2.0.
+- **`sm-data-validation` 0.3.** Works installed on its own, and is a quarter shorter.
+  Errors that cancel out in the total are now `explained`, never `reconciled`, and
+  orders found on one side only now count toward the difference in the raw-table SQL.
+  Stores with currency conversion compare original amounts. Workspace Admins can
+  download the SourceMedium side as one CSV.
+
+## Before December 22, 2026
 
 ### Platform update, December 2026
 

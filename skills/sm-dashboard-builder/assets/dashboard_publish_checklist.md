@@ -1,22 +1,35 @@
-# Dashboard Publish Checklist
+# Before You Share a Dashboard
 
-Use this before sharing a dashboard HTML file, a live Claude or ChatGPT dashboard, or a BI-tool handoff.
+## Every dashboard
 
-- [ ] Dashboard answers one clear operating or business decision.
-- [ ] Project and dataset names are the ones resolved for this tenant's warehouse layout; no `<...>` placeholders remain.
-- [ ] Every tile has a metric contract or an explicit blocker note.
-- [ ] Every SQL tile has a copy/paste SQL receipt.
-- [ ] Every SQL query was dry-run and `dry_run_bytes` is recorded.
-- [ ] Every executed query has `row_count` recorded.
-- [ ] Freshness was checked from SourceMedium metadata: each tile's `freshness_checked_at` is the date of that check, and anything still unknown is said in the top-level `freshness` note.
-- [ ] Ratios/rates include numerator, denominator, and denominator safety checks, and are aggregated before dividing.
-- [ ] Date range, timezone, store scope, and attribution lens are visible.
-- [ ] Partial periods are excluded or clearly labeled.
-- [ ] Filters are real and wired to every affected tile, or shown as static scope.
-- [ ] High-cardinality dimensions are Top-K limited or table-based.
-- [ ] Non-additive metrics are recomputed at the displayed grain.
-- [ ] No raw PII is embedded unless explicitly requested and justified.
-- [ ] Chart fields match returned data fields.
-- [ ] `validate_dashboard_manifest.py --strict` passes for manifest-based output.
-- [ ] Standalone HTML is labeled as point-in-time unless refresh is implemented.
-- [ ] A live Claude or ChatGPT dashboard backs each chart with `query_metrics` where it can, labels truncated charts, shows the date its data runs through, and saves no warehouse rows or `next_cursor`.
+- [ ] It answers the question agreed at the start, and every chart serves it.
+- [ ] Each chart uses a SourceMedium metric where one exists. A calculation of your own has its own name and a one-line definition.
+- [ ] Each total matches the same call made here. Each custom query was compared with the closest `query_metrics` total.
+- [ ] Rates, averages, and customer counts were asked for at the grain shown, not added up.
+- [ ] Percentages are in the right scale: rates are fractions, growth rates are already percentages.
+- [ ] Dates, time zone, stores, currency, and the date the data runs through are visible.
+- [ ] A period still in progress is labeled, and compared only with the same days.
+- [ ] Every filter changes every chart it should, or it is shown as fixed scope.
+- [ ] A chart that shows only the top rows, or a cut-off result, says so.
+- [ ] Every chart's query can be seen.
+- [ ] No customer names, emails, phones, or addresses, unless asked for with a reason.
+- [ ] Nothing failed is drawn as zero. A missing chart has a note saying why.
+
+## A page that reads again
+
+- [ ] No typed dates: `last` in `query_metrics`, `CURRENT_DATE` in SQL.
+- [ ] No saved rows, `next_cursor`, key, or token.
+- [ ] A refused call shows its message on that chart, and the others still load.
+- [ ] The person knows whose access it reads with, and chose who can open it.
+- [ ] Someone else opened it with their own access.
+
+## An HTML snapshot
+
+- [ ] The title or subtitle gives the date the data runs through, and says it will not update.
+- [ ] `validate_dashboard_manifest.py --strict` passes, with no `<...>` left.
+- [ ] Only aggregated results are inside. Anyone with the file can read them all.
+
+## A BI tool
+
+- [ ] Every query uses the resolved project and dataset names, and ran without an error.
+- [ ] The tool's own permissions limit who sees it. A filter does not.

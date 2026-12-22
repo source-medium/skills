@@ -1,8 +1,8 @@
 interface:
   display_name: "SourceMedium Pipeline Builder"
-  short_description: "Build bespoke BigQuery pipelines next to SourceMedium data"
+  short_description: "Turn proven queries into views, tables, and pipelines"
   brand_color: "#1F6FEB"
-  default_prompt: "Use $sm-pipeline-builder to spec, build, validate, and operate a bespoke data pipeline that lands in my own BigQuery datasets alongside SourceMedium data."
+  default_prompt: "Use $sm-pipeline-builder to turn a query I keep rerunning into a view or scheduled table in my own BigQuery dataset, tested against SourceMedium's metrics."
 
 policy:
   allow_implicit_invocation: true
