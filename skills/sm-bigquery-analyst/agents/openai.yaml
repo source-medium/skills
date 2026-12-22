@@ -1,8 +1,8 @@
 interface:
   display_name: "SourceMedium BigQuery Analyst"
-  short_description: "Analyze SourceMedium BigQuery safely"
+  short_description: "Answer questions from SourceMedium data, with the SQL"
   brand_color: "#1F6FEB"
-  default_prompt: "Use $sm-bigquery-analyst to resolve my SourceMedium warehouse (through the SourceMedium MCP if it is connected), discover tables and metric definitions, then answer my question with a SQL receipt."
+  default_prompt: "Use $sm-bigquery-analyst to answer my question from SourceMedium. Connect the SourceMedium MCP if it is missing, and show the SQL behind the number."
 
 policy:
   allow_implicit_invocation: true

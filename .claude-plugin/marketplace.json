@@ -1,0 +1,12 @@
+{
+  "name": "sourcemedium",
+  "description": "SourceMedium's plugin for Claude Code.",
+  "owner": { "name": "SourceMedium" },
+  "plugins": [
+    {
+      "name": "sourcemedium",
+      "source": "./",
+      "description": "Connects SourceMedium's MCP server and adds skills for questions, dashboards, warehouse models, and checking numbers against Shopify."
+    }
+  ]
+}

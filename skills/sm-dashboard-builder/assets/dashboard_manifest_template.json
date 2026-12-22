@@ -21,7 +21,7 @@
       ],
       "filters": [
         "is_order_sm_valid = TRUE",
-        "DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)"
+        "DATE(order_processed_at_local_datetime) BETWEEN DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 30 DAY) AND DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 1 DAY)"
       ],
       "additivity": "additive",
       "caveats": [
@@ -48,7 +48,7 @@
       "source_tables": [
         "<project>.<sm_transformed_v2>.obt_orders"
       ],
-      "sql": "SELECT DATE(order_processed_at_local_datetime) AS order_date, SUM(order_net_revenue) AS net_revenue FROM `<project>.<sm_transformed_v2>.obt_orders` WHERE is_order_sm_valid = TRUE AND DATE(order_processed_at_local_datetime) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) GROUP BY order_date ORDER BY order_date",
+      "sql": "SELECT DATE(order_processed_at_local_datetime) AS order_date, SUM(order_net_revenue) AS net_revenue FROM `<project>.<sm_transformed_v2>.obt_orders` WHERE is_order_sm_valid = TRUE AND DATE(order_processed_at_local_datetime) BETWEEN DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 30 DAY) AND DATE_SUB(CURRENT_DATE('<store_timezone>'), INTERVAL 1 DAY) GROUP BY order_date ORDER BY order_date",
       "query_metadata": {
         "dry_run_bytes": 0,
         "row_count": 1,

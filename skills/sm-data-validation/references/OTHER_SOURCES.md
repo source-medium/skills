@@ -69,17 +69,3 @@ attributed revenue (`platform_reported_*`) as modeled. This table publishes
 GA4 standard reports apply thresholding and sampling; the BigQuery export
 does not. Compare SM's funnel tables (`obt_funnel_event_history`) with the
 GA4 BigQuery export when it exists rather than with the UI reports. Bot filtering and session timeout settings are the rungs.
-
-## Adding a source properly
-
-When a source becomes common enough to deserve a comparator, add to this
-skill:
-
-1. A `references/<SOURCE>_RAW_EXPORT.md` with the report, its semantics, the
-   field map to SM columns, and the vector 3 and 4 procedures.
-2. A query file under `assets/` for the raw side where the source has a
-   query language or saved-report definition.
-3. Fixtures and a QA case in `scripts/qa_sm_data_validation_skill.py`.
-4. New rungs in `DISCREPANCY_CAUSES.md` only when they are not already
-   covered; most sources reuse timezone, timestamp, validity, scope,
-   freshness, and currency.

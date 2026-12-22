@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 import subprocess
 import sys
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -78,7 +80,6 @@ def validate_skill_md() -> bool:
         ("vector 1 reads Shopify through the MCP's fixed tools", all(t in text for t in ("run_shopifyql_report", "list_shopify_orders", "get_shopify_order"))),
         ("references never route Shopify reads through shopify_admin_graphql", "shopify_admin_graphql" not in reference_text),
         ("body references the comparator", "scripts/sm_reconcile_orders.py" in text),
-        ("body references the QA harness", "scripts/qa_sm_data_validation_skill.py" in text),
         ("body references the manual export", "assets/MANUAL_SHOPIFY_EXPORT.md" in text),
         ("body references the readiness checklist", "assets/READINESS_CHECKLIST.md" in text),
         ("body opens with Before you start ahead of Workflow", 0 < text.find("## Before you start") < text.find("## Workflow")),
@@ -87,7 +88,8 @@ def validate_skill_md() -> bool:
         ("Before you start says the extract needs custom SQL", "QUERY_SCOPE_DENIED" in before),
         ("no IAM roles or Google Cloud admin route to access", not any(t in package_text for t in ("roles/bigquery", "whoever administers"))),
         ("SQL uses lane-neutral warehouse names", "sm-<tenant_id>" not in package_text and "<project>.<sm_transformed_v2>" in package_text),
-        ("Before you start says what is never requested", "### Never requested" in text),
+        ("Before you start says what is never requested", "Never ask for Shopify passwords" in before),
+        ("the skill works installed alone", "Needs the sm-" not in frontmatter and "../sm-" not in package_text),
         ("body requires window padding", "pad" in text.lower()),
         ("body forbids credentials", "credential" in text.lower()),
         ("no em dashes in Markdown", not em_dash_files),
@@ -204,6 +206,26 @@ def comparator_cases() -> bool:
         expect=0,
         require_text=("| net | 570.50 | 570.50 | 0.00 |", "2026-07-31 (outside window)"),
     )
+
+    # Two orders wrong by the same amount in opposite directions: the total agrees, the orders do not.
+    with tempfile.TemporaryDirectory() as tempdir:
+        offsetting = Path(tempdir) / "sm_orders.csv"
+        with (FIXTURES / "clean_sm_orders.csv").open(newline="", encoding="utf-8") as source:
+            rows = list(csv.DictReader(source))
+        for row, change in ((rows[1], 5), (rows[2], -5)):
+            for column in ("order_gross_revenue", "order_net_revenue", "order_total_revenue"):
+                row[column] = str(Decimal(row[column]) + change)
+        with offsetting.open("w", newline="", encoding="utf-8") as target:
+            writer = csv.DictWriter(target, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        ok &= run(
+            "offsetting errors are explained, never reconciled (exit 1)",
+            [py, str(RECONCILE), "--shopify", str(FIXTURES / "clean_shopify_sales_by_order.csv"),
+             "--sm", str(offsetting), "--window", "2026-08-01", "2026-08-02"],
+            expect=1,
+            require_text=("**Verdict:** `explained`", "| net | 570.50 | 570.50 | 0.00 |", "`gross-delta` | 2 | 0.00"),
+        )
 
     planted = [py, str(RECONCILE), "--shopify", str(FIXTURES / "planted_shopify_sales_by_order.csv"),
                "--sm", str(FIXTURES / "planted_sm_orders.csv"), "--window", "2026-08-01", "2026-08-02"]

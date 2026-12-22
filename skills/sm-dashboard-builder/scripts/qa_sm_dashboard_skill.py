@@ -56,6 +56,7 @@ def validate(path: Path, *, strict: bool) -> subprocess.CompletedProcess[str]:
 def resolve_template(manifest: dict) -> dict:
     """What an agent does before publishing: real names and a real freshness check."""
     text = json.dumps(manifest).replace("<project>", "sm-acme").replace("<sm_transformed_v2>", "sm_transformed_v2")
+    text = text.replace("<store_timezone>", "America/New_York")
     resolved = json.loads(text)
     for chart in resolved["charts"]:
         chart["query_metadata"]["freshness_checked_at"] = "2026-01-02"
@@ -70,7 +71,6 @@ def main() -> int:
     assert_true("dashboard" in frontmatter.get("description", "").lower(), "Description should mention dashboard use")
     assert_true("build_dashboard_html.py" in text, "Skill should document the HTML builder")
     assert_true("validate_dashboard_manifest.py" in text, "Skill should document manifest validation")
-    assert_true("qa_sm_dashboard_skill.py" in text, "Skill should document its QA harness")
 
     manifest_path = ROOT / "assets" / "dashboard_manifest_template.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

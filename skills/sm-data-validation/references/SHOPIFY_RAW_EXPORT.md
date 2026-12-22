@@ -353,8 +353,8 @@ a label not listed, pass `--shopify-map "<label>=<field>"`.
 The exported CSV header carries the display labels exactly: `"Day",
 "Order ID","Order name","Gross sales","Discounts","Sales reversals",
 "Net sales","Shipping charges","Taxes","Total sales","Orders"`, with
-ISO dates, unquoted plain numbers, and no currency symbols (verified on a
-2,723-row export). The export contained no `TIMESERIES` placeholder rows;
+ISO dates, unquoted plain numbers, and no currency symbols. It has no
+`TIMESERIES` placeholder rows;
 those appear in the on-screen table. A `WITH TOTALS` row, a trailing
 summary row, or a placeholder row is dropped automatically when its order
 id is empty or reads `Total` or `None`.

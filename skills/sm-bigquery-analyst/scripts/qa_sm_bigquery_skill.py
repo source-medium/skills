@@ -40,13 +40,15 @@ def run(name: str, cmd: list[str], stdin: str | None = None, expect: int = 0) ->
 def validate_skill_md() -> bool:
     path = ROOT / "SKILL.md"
     text = path.read_text()
+    direct = (ROOT / "references" / "DIRECT_BIGQUERY.md").read_text()
     match = re.match(r"^---\n(.*?)\n---", text, re.DOTALL)
     checks = [
         ("SKILL.md exists", path.exists()),
         ("frontmatter exists", bool(match)),
         ("name matches directory", "name: sm-bigquery-analyst" in text),
         ("description mentions SourceMedium", "SourceMedium" in text.split("---", 2)[1]),
-        ("body references scripts", "scripts/sm_bq_doctor.py" in text and "scripts/sm_bq_query.py" in text),
+        ("body connects the SourceMedium MCP before direct BigQuery", 0 < text.find("https://mcp.sourcemedium.com/mcp") < text.find("references/DIRECT_BIGQUERY.md")),
+        ("the direct BigQuery guide covers each script", all(name in direct for name in ("sm_bq_doctor.py", "sm_bq_discover.py", "sm_bq_query.py"))),
     ]
     ok = True
     for name, passed in checks:

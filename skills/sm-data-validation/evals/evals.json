@@ -79,7 +79,7 @@
       "should_trigger": true,
       "expectations": [
         "explains that selected-brand data access turns off custom SQL, so run_bigquery_sql is refused with QUERY_SCOPE_DENIED and there is no order-grain extract",
-        "offers the routes that remain: direct warehouse access with the operator's own Google account through sm_bq_query.py, or a workspace Admin granting access to all brands, rather than retrying the SQL",
+        "offers what remains: comparing query_metrics totals by day, a workspace Admin granting access to all brands, or a teammate who has it, rather than retrying the SQL or running the same extract with the operator's Google account on its own initiative",
         "says the verdict can be no better than inconclusive without the extract"
       ]
     },

@@ -13,11 +13,12 @@ description: >
   cause of every difference. Do not use for ordinary analysis (use
   sm-bigquery-analyst), dashboards (use sm-dashboard-builder), or building
   pipelines (use sm-pipeline-builder).
+license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "0.2"
+  version: "0.3"
   short-description: "Reconcile SourceMedium data against the source platform's own records."
-  requirements: "Works on every SourceMedium plan through the SourceMedium MCP, with data access to all brands (the extract is custom SQL); direct warehouse access with the operator's own Google account (either plan) is optional. Needs the sm-bigquery-analyst skill, Python 3.9+, and one raw-data vector: the MCP's Shopify tools with the store connected in SourceMedium, a raw Shopify table in the warehouse, a browser the agent may drive with the operator signed in to Shopify admin, or an operator who can export a CSV. See Before you start."
+  requirements: "Works on every SourceMedium plan through the SourceMedium MCP, with data access to all brands (the extract is custom SQL). Python 3.9+ for the Shopify comparator. One way to read the source platform's own records: for Shopify, the MCP's Shopify tools, a raw table in the warehouse, a browser signed in to Shopify admin, or a CSV someone exports. See Before you start."
 ---
 
 # SourceMedium Data Validation
@@ -30,121 +31,55 @@ different day for a refund. The job is to make the two sides count the same
 thing, measure what is left, and attribute every remaining dollar and order
 to a named cause. Never declare data "wrong" or "right" from a total alone.
 
-Shopify orders are the fully specified path. The protocol is
-source-agnostic; `references/OTHER_SOURCES.md` says how to extend it.
+**Which source is it?** Shopify orders are the fully specified path, and the rest of
+this file is written for them. For ad platforms, Amazon, or subscription platforms, read
+`references/OTHER_SOURCES.md` first: it names the raw report, the SourceMedium table, and
+the match key. The workflow, the hard rules, and the report are the same. The Shopify
+store, the vectors, and the comparator do not apply.
 
 ## Before you start
 
-Nothing here can be skipped, and nothing here requires the operator to hand
-the agent a credential. Walk through it with the operator first, or give
-them `assets/READINESS_CHECKLIST.md`, which says the same thing in their
-language. Do not touch data until every item that applies is confirmed.
+Confirm these before touching data. Nothing here needs the operator to hand over a
+credential. `assets/READINESS_CHECKLIST.md` says the same in their language, with what
+each vector needs.
 
-### Always
+**For any source**
 
-- **The claim, written down.** Metric, the exact report or dashboard it
-  came from on each side and any filter it carried, the window (inclusive
-  dates), the store, both stated figures, and the Shopify store's timezone
-  (`get_shopify_store` reads it; otherwise Settings > General > Standards
-  and formats). Without a window and a report name there is nothing to
-  validate.
-- **SourceMedium access, through the SourceMedium MCP** (every plan):
-  `get_data_context` succeeds and reports the warehouse project, the dataset
-  names, `allowed_datasets`, and the connected Shopify store. Direct
-  warehouse access (`bq` with the operator's own Google account) comes with
-  workspace membership on either plan, Foundation's limited to the
-  workspace's datasets in the shared project. It is optional here: with it,
-  the extract can also run through the analyst skill's `sm_bq_query.py`.
-  The routes are the ones `sm-bigquery-analyst` describes in "Choose the
-  Route"; this skill reuses its warehouse names, discovery rules, and safety
-  rules. If the MCP is not
-  connected, give the operator
-  `sm-bigquery-analyst/assets/BIGQUERY_ACCESS_REQUEST_TEMPLATE.md` and stop
-  until it is.
-- **Custom SQL.** The extract runs through `run_bigquery_sql`. A teammate
-  whose data access is limited to selected brands, or a brand- or
-  store-scoped agency grant, gets `QUERY_SCOPE_DENIED`. The brand choice
-  limits a teammate's agents, not their own BigQuery access, so with direct
-  warehouse access the extract can still run through `sm_bq_query.py`.
-  Otherwise ask a workspace Admin for access to all brands (Team > Data
-  access), or have a teammate who has it run the validation. Without an
-  extract there is no order grain, and the verdict can be no better than
-  `inconclusive`.
-- **The store**: the `sm_store_id` values (`SELECT DISTINCT`), and which one
-  is the Shopify store the claim is about. A Shopify store's `sm_store_id`
-  is derived from its myshopify.com domain, which `get_shopify_store`
-  reports.
-- **Python 3.9+** on the machine that will run
-  `scripts/sm_reconcile_orders.py`.
-- **Two decisions from the operator:** the tolerances (default 0.01 per
-  order and 1.00 on the total, counts exact) and who receives the report.
+- **The claim, written down.** Metric, the exact report or dashboard on each side and any
+  filter it carried, the window (inclusive dates), the store, both stated figures, and the
+  source's timezone. Without a window and a report name there is nothing to validate.
+- **The SourceMedium MCP.** `get_data_context` succeeds and names the warehouse project,
+  the datasets, and the store. If it is not connected, offer to
+  [connect it](https://docs.sourcemedium.com/ai-analyst/connect-an-ai-assistant), and stop
+  until it is. Use only the project and datasets it names. Direct warehouse access (`bq`
+  with the operator's own Google account, on either plan) is optional.
+- **Custom SQL.** The extract runs through `run_bigquery_sql`. A teammate limited to
+  selected brands, or an agency grant limited to some brands or stores, gets
+  `QUERY_SCOPE_DENIED`. That limit is on what their agents may read, so do not run the same
+  extract another way on your own. Offer what remains: compare `query_metrics` totals by
+  day, ask an Admin for access to all brands (Team > Data access), or have a teammate who
+  has it run the validation. Without an extract there is no order grain, and the verdict
+  can be no better than `inconclusive`.
+- **Two decisions from the operator:** the tolerances (default 0.01 per order and 1.00 on
+  the total, counts exact) and who receives the report.
 
-### Vector 1: the SourceMedium MCP reads Shopify (every plan)
+**For Shopify**
 
-- The Shopify store connected in SourceMedium: `get_data_context` lists it.
-  With more than one store, pass its handle as `source_id` to every Shopify
-  tool.
-- The session lists `run_shopifyql_report`, `list_shopify_orders`, and
-  `get_shopify_order`. A session started before 2026-12-03 may list
-  `shopify_admin_graphql` instead; a new session lists the current tools.
-- For `run_shopifyql_report`, the store connection's `read_reports`
-  permission. A store connected before November 2026 gains it when someone
-  reconnects Shopify in SourceMedium
-  (https://docs.sourcemedium.com/product-tours/reconnect-data-source): the
-  store owner, an Administrator, or staff with the **Manage and install apps
-  and channels** permission. If nobody can reconnect now, use vector 3 or 4
-  for the export.
+- **The store**: its `sm_store_id`, from `get_data_context`. It is derived from the
+  myshopify.com domain, which `get_shopify_store` reports along with the store's timezone
+  and currency.
+- **Python 3.9+** on the machine that will run `scripts/sm_reconcile_orders.py`.
+- **One vector**, the first of these that is available:
 
-### Vector 2: raw data already in the warehouse
+| Vector | Needs |
+|---|---|
+| 1. The MCP reads Shopify | The store connected in SourceMedium, and `run_shopifyql_report` in this session. Shopify must allow the connection to read reports |
+| 2. A raw orders table | One selected under **Warehouse > Raw data**, or in a dataset of the brand's own. Find its grain and the timezone of its timestamps first |
+| 3. A browser you may drive | A machine already signed in to Shopify admin, the **Reports** permission, and the operator nearby for a two-step code |
+| 4. A CSV from the operator | **Reports** permission for the preferred export, or **Orders** and **Export** for the fallback |
 
-- A raw Shopify orders table the agent can read: one selected under
-  **Warehouse > Raw data** and delivered (every paid plan; on Foundation it
-  lands in a dataset for the workspace in the shared project, on Pro in
-  `sm_sources`), or one in a dataset of the customer's own in a dedicated
-  (Pro) project. Agents read either by name through `run_bigquery_sql`.
-  Agents of teammates limited to selected brands, and agents on agency
-  access, do not see raw tables. Tables in other projects need direct
-  warehouse access.
-- Its grain (one row per order or per line item) and the timezone of its
-  timestamps; discover both before writing SQL.
-
-### Vector 3: the agent drives a browser
-
-- A browser tool the agent is permitted to use that shares the operator's
-  session, with site permission for `admin.shopify.com` granted in that
-  tool, on a machine where the operator is already signed in to Shopify
-  admin for the right store handle.
-- A Shopify staff account holding the **Reports** permission (Analytics
-  section of store permissions), which covers viewing, creating, and
-  exporting explorations. Explorations are available on every Shopify
-  plan, so there is no plan check.
-- The operator's two-step authentication device at hand. Shopify may ask
-  for a code when the admin opens (it did on the verification run); the
-  agent stops at the challenge and the human answers it.
-- The browser's download folder known and readable by the agent.
-- The operator reachable for the duration of the run.
-
-### Vector 4: the operator exports a CSV
-
-- For the Analytics exploration export (preferred): the **Reports**
-  permission, as in vector 3.
-- For the Orders page export (fallback): the **Orders** permission plus its
-  separate **Export** permission, and access to the inbox Shopify emails
-  date-range exports to.
-- A way to deliver the file to the agent.
-
-### Never requested
-
-Shopify passwords, authenticator codes, API tokens or access keys, and
-customer names, emails, or addresses. If a vector seems to need one of
-these, it is the wrong vector.
-
-### Ready when
-
-- The claim is pinned and the project and store are known.
-- A small `run_bigquery_sql` against `<project>.<sm_transformed_v2>.obt_orders`
-  returns (with direct access, a dry-run through `sm_bq_query.py` succeeds).
-- One vector is chosen and every item under it is confirmed.
+Never ask for Shopify passwords, authenticator codes, API tokens, or customer names,
+emails, or addresses. If a vector seems to need one of these, it is the wrong vector.
 
 ## Workflow
 
@@ -153,10 +88,9 @@ these, it is the wrong vector.
    stated numbers, and what filters the source report had (POS excluded?
    cancelled included?). If any of these are unknown, ask. A claim without a
    window and a report name cannot be validated.
-2. **Resolve the SourceMedium side.** `get_data_context` for the project and
-   dataset names, then `sm-bigquery-analyst` discovery: `sm_store_id` values
-   and `table_last_data_date` for `obt_orders` in
-   `<sm_metadata>.dim_data_dictionary`. If the window extends past the last
+2. **Resolve the SourceMedium side.** `get_data_context` for the project,
+   dataset names, and `sm_store_id`, then `table_last_data_date` for `obt_orders`
+   in `<sm_metadata>.dim_data_dictionary`. If the window extends past the last
    data date, the comparison is already decided for those days. Say so and
    narrow the window. When recent days look thin or a source seems missing,
    call `get_account_health`. With the Shopify tools, `get_shopify_store`
@@ -172,12 +106,9 @@ these, it is the wrong vector.
 5. **Extract the SourceMedium rows** with the canonical query in
    `references/COMPARISON_PROTOCOL.md`, over the same padded window,
    including invalid and excluded orders so they can be classified rather
-   than silently dropped. Through the MCP, run it with `run_bigquery_sql`,
-   follow `next_cursor` until every row is read, check every page for
-   truncation, and write the pages to the CSV the comparator reads. With
-   direct access, `sm_bq_query.py --format csv` with `--max-rows` sized to
-   the window. A truncated page with no `next_cursor`, or exit 7, means an
-   incomplete extract: stop and narrow it.
+   than silently dropped. The same file covers downloading it as one CSV, reading
+   it in pages, and running it with `bq`. An extract with fewer rows than the
+   count you planned is incomplete: stop and narrow it.
 6. **Run the comparator**: `scripts/sm_reconcile_orders.py` matches orders
    by platform order id, aligns signs and bases, and classifies every
    unmatched order and every per-order delta. Pass the operator's figures
@@ -198,59 +129,37 @@ Pick the first vector that applies. Record which one you used in the report.
 
 ### Vector 1: the SourceMedium MCP reads Shopify
 
-With the store connected, the SourceMedium MCP reads Shopify itself, on
-every plan, with nothing for the operator to export. `run_shopifyql_report`
-runs the ShopifyQL **sales by order** query on Shopify Analytics data, the
-data behind Shopify's own reports, so it matches the number the operator is
-quoting. Unlike the Shopify list tools, `run_shopifyql_report` has no 100-row
-page cap, and returns no cursor: ShopifyQL defaults to 1,000 rows and the MCP
-caps each response at 256 KiB (`RESULT_TOO_LARGE` if exceeded). Page the query
-with `LIMIT <n> OFFSET <offset>` (start with 500, halving on
-`RESULT_TOO_LARGE`) and a sort that keeps pages from overlapping, write the
-pages into one CSV for the comparator, and check it against the sales-by-day
-total. `references/SHOPIFY_RAW_EXPORT.md` has the query, the paging, and the
-checks. `list_shopify_orders` and `get_shopify_order` read order records as
-they stand now: use them to explain residual orders, never as the export.
+`run_shopifyql_report` runs the ShopifyQL **sales by order** query on Shopify Analytics
+data, the data behind Shopify's own reports, so it matches the number the operator is
+quoting. It returns no cursor, so page it with `LIMIT` and `OFFSET`, keeping one page size
+from the first page to the last: if a page is too large, halve `LIMIT` and start again from
+`OFFSET 0`. Write the pages into one CSV, and **do not run the comparator until its net
+sales equal the sales-by-day total**. `references/SHOPIFY_RAW_EXPORT.md` has both queries,
+the paging, and the checks. `list_shopify_orders` and `get_shopify_order` read order
+records as they stand now: use them to explain residual orders, never as the export.
 
-When a Shopify tool refuses, tell the operator why and offer the other
-vectors; never stop silently. `SOURCE_UNAVAILABLE` means the store is not
-connected in SourceMedium, and `REAUTH_REQUIRED` means it needs
-reconnecting. `PROVIDER_PERMISSION_DENIED` from `run_shopifyql_report`
-means Shopify refused the read: a store connected before November 2026
-lacks `read_reports` until someone reconnects Shopify in SourceMedium.
-`parseErrors` you cannot fix also end this vector.
-Record the refusal and its `request_id` in the report.
+When a Shopify tool refuses, tell the operator why, record the `request_id`, and offer the
+other vectors. `SOURCE_UNAVAILABLE` means the store is not connected in SourceMedium, and
+`REAUTH_REQUIRED` that it needs reconnecting. `PROVIDER_PERMISSION_DENIED` from
+`run_shopifyql_report` means the connection may not read reports until someone
+[reconnects Shopify](https://docs.sourcemedium.com/product-tours/reconnect-data-source).
 
 ### Vector 2: the raw data is already in the warehouse
 
-A raw Shopify orders table may already be readable: one selected under
-**Warehouse > Raw data** (every paid plan; some personal identifiers may be
-excluded), or one a connector the customer runs lands in a dataset of their
-own in a dedicated project. Find it with `search_data_catalog` and part of
-the name (`coverage.uncatalogued` lists the live tables it matches), then
-describe it with `search_data_catalog` and its `tables` argument. With
-direct access, `INFORMATION_SCHEMA` works too. If a raw orders table exists,
-the whole comparison is SQL: see the raw-table variant in
-`references/COMPARISON_PROTOCOL.md`. All `sm-bigquery-analyst` safety rules
-apply: SELECT-only, dry-run, cost cap, no cross-tenant joins.
+Find the table with `search_data_catalog` and part of its name (`coverage.uncatalogued`
+lists the live tables it matches), then describe it. If it exists, the whole comparison is
+SQL: see the raw-table variant in `references/COMPARISON_PROTOCOL.md`.
 
 ### Vector 3: the agent can drive a browser
 
-With computer use or a browser tool and a logged-in Shopify admin session,
-pull the export yourself. `references/SHOPIFY_RAW_EXPORT.md` gives the exact
-ShopifyQL, the explore URL that auto-runs it, the export clicks, and the
-known traps (hydration delays, row caps, collisions in download names,
-2FA prompts the human must answer). Prefer ShopifyQL **sales by order** over
-the admin Orders CSV: it is what Shopify Analytics itself reports, so it
-matches the number the operator is quoting.
+`references/SHOPIFY_RAW_EXPORT.md` gives the ShopifyQL, the explore URL that runs it, the
+export clicks, and the known traps. Prefer **sales by order** over the admin Orders CSV.
+Stop at any two-step challenge: the human answers it.
 
-### Vector 4: none of these, so a human exports a CSV
+### Vector 4: a human exports a CSV
 
-Give the human `assets/MANUAL_SHOPIFY_EXPORT.md` verbatim. It walks them
-through the ShopifyQL exploration (preferred) or the Orders page export
-(fallback) and tells them what to upload. When the file arrives, detect
-which kind it is (the comparator does this) and continue. Never ask the
-human for store credentials or an API token; a CSV is all this skill needs.
+Give them `assets/MANUAL_SHOPIFY_EXPORT.md` as it is. The comparator detects which export
+arrives.
 
 ## Hard Rules
 
@@ -321,8 +230,8 @@ Read only what the step needs.
 Every validation ends with a report in this shape (template in
 `assets/validation_report_template.md`):
 
-1. **Verdict**: one of `reconciled` (residual within tolerance, every
-   difference attributed), `explained` (differences exist and every one has
+1. **Verdict**: one of `reconciled` (every order agrees within
+   tolerance), `explained` (differences exist and every one has
    a named cause; SourceMedium is consistent with its definitions),
    `defect-suspected` (a residual survives the ladder; escalate with ids),
    or `inconclusive` (a basis could not be aligned or data was unavailable;
@@ -361,12 +270,3 @@ them, follow the same steps by hand and say so in the report.
   classification; optional per-category CSVs with `--out-dir`. Exit 0 when
   reconciled within tolerance, 1 when attributed or unexplained differences
   remain, 2 on input or argument errors.
-- `scripts/qa_sm_data_validation_skill.py`: package QA. Frontmatter,
-  reference routing, eval shape, and comparator behavior on the bundled
-  fixtures (a clean pair that reconciles, a planted pair and an edge pair
-  that must be classified correctly) and on bad arguments.
-
-The SourceMedium side is queried through the SourceMedium MCP
-(`run_bigquery_sql`), or with direct warehouse access through the analyst
-skill's helper at `sm-bigquery-analyst/scripts/sm_bq_query.py`; this skill
-does not ship a second query runner.

@@ -1,234 +1,130 @@
 ---
 name: sm-pipeline-builder
 description: >
-  Use this skill when a technical operator wants to build or operate a bespoke
-  data pipeline around SourceMedium data: custom source extracts, incremental
-  loaders, backfills, bounded one-off repairs on customer-owned tables,
-  customer-owned dbt models and marts (including marts that join the
-  customer's own tables to SourceMedium tables), data-quality and freshness
-  checks for those pipelines, and publishing customer-owned tables out of
-  BigQuery into a system the operator owns. Writing dbt or DDL/DML over the
-  customer's OWN tables is in scope. Pipelines run outside SourceMedium
-  infrastructure (any scheduler, any loader) and write only to
-  customer-owned destinations. Before building, it checks whether
-  SourceMedium already covers the need: a source it connects natively, or
-  its own tables copied to the customer's BigQuery through Destinations. Do
-  not use for SELECT-only analysis (use sm-bigquery-analyst), dashboards
-  (use sm-dashboard-builder), or work inside SourceMedium's own managed
-  pipelines and dbt project. Managed-connector incidents belong to
-  SourceMedium support, not this skill. Requires a dedicated warehouse
-  (SourceMedium Pro or Enterprise) where you can create datasets.
+  Use this skill to build something lasting in BigQuery next to SourceMedium's
+  data: save a proven query as a view or table, schedule a query, write dbt or
+  Dataform models, join the brand's own tables into a reusable mart, load an
+  outside source SourceMedium does not connect, backfill or repair a
+  brand-owned table, or publish those tables to another system. It is the only
+  SourceMedium skill that writes, always to datasets the brand owns. It first
+  checks whether SourceMedium already covers the need (a metric, a report table,
+  a connector, a raw table, or Destinations). Needs Pro or Enterprise, and an
+  Editor or Admin role. Do not use it for questions or one-off analysis (use
+  sm-bigquery-analyst), dashboards (use sm-dashboard-builder), or problems in
+  SourceMedium's own connectors and tables (contact SourceMedium support).
+license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "1.2"
-  short-description: "Build bespoke BigQuery pipelines next to SourceMedium data."
-  requirements: "Requires a dedicated warehouse (SourceMedium Pro or Enterprise): read on SourceMedium datasets with the customer's own Google identities, write to customer-owned destinations; Python 3.9+ with PyYAML for helper scripts."
+  version: "2.0"
+  short-description: "Turn proven queries into views, tables, and pipelines."
+  requirements: "SourceMedium Pro or Enterprise with an Editor or Admin role, gcloud and bq signed in with the person's own Google account, and the SourceMedium MCP server for discovery and checks. A script that loads outside data also needs somewhere of the brand's own to run, and a Read and write key from an Admin."
 ---
 
 # SourceMedium Pipeline Builder
 
-Help technical operators build bespoke data pipelines that live next to
-SourceMedium data: extract from a custom source, land it in their own
-BigQuery datasets, model it, validate it, and operate it. The patterns here
-are distilled from years of production ETL and dbt experience: cursors that
-don't lose data, merges that don't duplicate, money math that doesn't drift,
-and checks that catch silent failures. Prefer deterministic scripts and
-measured source behavior over guessing.
+Help someone make a result permanent: a definition everyone shares, a table a
+dashboard can rely on, a source SourceMedium does not cover. Building is the one
+job that needs direct BigQuery. The SourceMedium MCP reads. This skill writes.
 
-## Requirements
+## 1. Check it needs building
 
-- **A dedicated warehouse** (SourceMedium Pro or Enterprise): the pipeline
-  reads SourceMedium's datasets with the customer's own Google identities and
-  writes to datasets they own, either new datasets in the dedicated project
-  (workspace editors and admins can create them) or another project of theirs.
-  Foundation uses SourceMedium's shared project, where every role has
-  query-only access and no one can create datasets, so this skill does not
-  apply there; say so rather than building around it
-- A scheduler you own (cron, Airflow, dbt Cloud, GitHub Actions, Cloud
-  Scheduler). The skill is scheduler-agnostic
-- `python3` (3.9+) with PyYAML for `scripts/validate_pipeline_spec.py`
-- `bq` CLI (or equivalent) for dry-runs and verification queries
+| If the need is | Then |
+|---|---|
+| A SourceMedium metric, or a table that already exists | Use it. Search the catalog with `search_data_catalog` first |
+| A shared rule, such as "wholesale never counts" | Save an AI instruction. A sentence is easier to keep right than a table. It guides agents and does not change a SourceMedium metric |
+| Raw records from a source SourceMedium connects | Select the table under **Warehouse → Raw data**. An Admin or Editor's agent can add it with `add_raw_tables` |
+| SourceMedium's own tables in a project the brand owns | **Warehouse → Destinations** |
+| The same heavy query in several places, a join to the brand's own data, or a model other things depend on | Build on top: section 3 |
+| Data from a source SourceMedium does not connect | Load it: section 4 |
 
-## Check for a native path first
+Saving an instruction or adding a raw table changes a setting the whole team shares, so
+show the change and get a yes first.
+`save_ai_instruction` **replaces the whole text**: read the current one, merge the
+new rule in, and show the full result. Choosing the first raw table from a source can
+pause collection of its other tables: check `search_data_catalog` with `raw_source`,
+and name them before asking.
 
-Before speccing a pipeline, rule out the two cases SourceMedium already
-covers (details in `references/SM_INTEGRATION.md`):
+## 2. Check they can build
 
-- **SourceMedium already connects the source.** Connect it in the workspace
-  and pick its raw tables under **Warehouse → Raw data** instead of writing
-  an extract. Build only what the connector does not cover.
-- **The customer only wants SourceMedium's own tables in a BigQuery project
-  they own.** That is **Warehouse → Destinations** (Pro and Enterprise, set
-  up by a workspace Admin), not a pipeline. A pipeline that runs beside the
-  delivered tables never writes into the datasets SourceMedium delivers.
+- **Plan**: `get_data_context` names the project. `sourcemedium-bi` means
+  Foundation, where nobody can create anything. Say so, and stop at the options
+  above.
+- **Role**: building needs Editor or Admin. A Viewer asks an Admin.
+- **Sign-in**: `gcloud auth list` shows the workspace email.
+- **Where**: a dataset the brand owns, in the warehouse project and region (US).
+  Use an existing one, or agree a name. Never start it with `sm_`, `smdelivery_`,
+  or `_`: those belong to SourceMedium, and agents will not see it.
 
-## Workflow
+## 3. Build on top of warehouse data
 
-1. **Write the spec first.** Copy the template to a per-pipeline file and
-   fill in source, grain, keys, windows, and quality checks. Do not edit the
-   template in place. Then validate **the copy**:
-   ```bash
-   cp assets/pipeline_spec_template.yaml specs/<pipeline>.yaml
-   # edit specs/<pipeline>.yaml
-   python scripts/validate_pipeline_spec.py specs/<pipeline>.yaml
-   ```
-   Validating the untouched template always passes and proves nothing.
-   Re-run the validator with `--strict` before go-live.
-2. **Probe the source live** with a bounded sample before designing around
-   it (`references/PIPELINE_DESIGN.md`). Docs describe intent; responses
-   describe behavior.
-3. **Land raw, then model.** Immutable raw landing first, typed clean layer,
-   business marts last. Marts never read raw directly.
-4. **Load incrementally** with cursor plus overlap and idempotent merges
-   (`references/INCREMENTAL.md`, `references/BIGQUERY_PATTERNS.md`).
-5. **Validate on the ladder**: canary, sample backfill with source parity,
-   full history on grain/key/money changes, then incremental
-   (`references/DATA_QUALITY.md`).
-6. **Operate it**: error buckets, failure streaks, deliberate backfills,
-   cost hygiene (`references/OPERATIONS.md`).
-7. **Integrate cleanly** with SourceMedium data: read `sm_*`, write your
-   own, join on verified keys with validity flags, and keep finance and
-   payroll data restricted (`references/SM_INTEGRATION.md`).
-8. **Hand over the readiness checklist** (`assets/readiness_checklist.md`)
-   with every item evidenced, not asserted.
+Read `references/BUILD_ON_TOP.md`. In short:
 
-## Reference Routing
+1. **Prove** the query, through the MCP when it can run it. It ties to a
+   `query_metrics` total, or to a figure the person trusts.
+2. **Pick the lightest form**: a view, then a scheduled table, then a dbt project.
+   Dataform needs setup by SourceMedium first.
+3. **Show it before creating it**: the statement, the target, the bytes, and
+   what it replaces. Create it after a yes.
+4. **Test it**: the key is unique, and the total still ties.
+5. **Schedule it behind a freshness check**, not only a clock, and turn on failure emails.
+6. **Teach it**: describe the columns, and save an AI instruction so every
+   teammate's agent finds and uses it correctly.
 
-Read only what the task needs:
+## 4. Load outside data
 
-- `references/PIPELINE_DESIGN.md`: source assessment, ELT layering, dataset
-  layout, first-build sizing, publishing out of the warehouse.
-- `references/INCREMENTAL.md`: the three load modes and when each is
-  correct, cursors, overlap, restatement, idempotent MERGE, business-day
-  close, backfill resumes.
-- `references/BIGQUERY_PATTERNS.md`: batch loads, partitioning/clustering,
-  money/NUMERIC, schema discipline, load metadata.
-- `references/DATA_QUALITY.md`: coverage checks, table tests, validation
-  ladder, check failure semantics.
-- `references/OPERATIONS.md`: error buckets, streaks, scheduling, backfill
-  discipline, cost, secrets.
-- `references/SM_INTEGRATION.md`: native connectors, raw data and
-  Destinations; the read/write boundary with SourceMedium datasets;
-  restricted finance and payroll data; join keys, validity flags, metric
-  canonicity, freshness inputs.
+Read `references/LOAD_OUTSIDE_DATA.md`. In short:
 
-If the task also needs warehouse discovery or SELECT-only analysis, use the
-`sm-bigquery-analyst` skill if installed. If it needs dashboards over the
-finished tables, use `sm-dashboard-builder` if installed.
+1. **Settle where it runs, first.** The data lands in BigQuery, but the code cannot run in the
+   SourceMedium warehouse project: Cloud Run and similar services are off there. Ask what they
+   already run jobs on. Show the options that fit, say which you would pick and why, and let
+   them choose:
+   - BigQuery itself, for Google Sheets and files in cloud storage
+   - a loading tool they pay for
+   - a scheduled job in their code host
+   - a scheduler or cloud they already run
+2. **Get it access.** An Admin creates a **Read and write** key in **Dashboards**. It goes
+   straight into that place's secret store, never into chat.
+3. **Look at the source** with a few real requests: IDs, late changes, paging, limits.
+4. **Load it raw.** `assets/load_source.py` is a working loader. Change its settings and one
+   function.
+5. **One month first.** Match it with the source's own totals, then load the rest.
+6. **Give it real columns** in a view, then build on it with section 3.
+7. **Make sure someone hears** when it fails, and when it stops running.
 
-One-off customer-owned DDL/DML (a single bad window, one added column) is
-bounded single-window pipeline work under this skill: write or amend the
-spec, validate it, and follow the same ladder. It is not SELECT-only
-analysis. Managed SourceMedium connector incidents are never in scope.
-Route those to SourceMedium support.
+## Rules for everything this skill writes
 
-## Hard Rules
+1. **Only write to the brand's own datasets.** Never to a dataset SourceMedium
+   manages (`sm_*`, `<tenant>_sm_*`, `smdelivery_*`, `_*`), or to one Destinations
+   delivers. SourceMedium replaces those tables, and additions vanish.
+2. **Confirm the target.** Name the project and dataset from the resolved
+   context before the first write. If they differ from what was agreed, stop.
+3. **Ask before replacing or deleting.** `CREATE OR REPLACE`, `TRUNCATE`,
+   `WRITE_TRUNCATE`, `bq load --replace`, `DELETE`, and `DROP` all destroy what
+   was there. Say what is lost and how to get it back.
+4. **Look before you replace.** List what already exists at the target. If this
+   skill did not create it, find its owner.
+5. **Keep definitions traceable.** A SourceMedium metric keeps its name only
+   while it matches SourceMedium's. Anything else gets its own name.
+6. **Cap the cost.** Dry-run first, set a maximum on bytes billed, and prove one
+   small window before a long one.
+7. **Protect finance and payroll.** `sm_restricted` is limited to people an Admin
+   allows, but the whole team can read every other dataset. Build on it with a view, which
+   still checks each reader. Never copy it into a table there.
+8. **Keep secrets and personal data out.** Refer to secrets by name. Copy
+   personal columns only when the purpose needs them.
+9. **Report only what you checked.** A successful job is not proof the rows are
+   right. Read the table back.
 
-These are hard constraints. Do not bypass.
+## Return
 
-1. **Spec before code.** No extract, model, or backfill without a validated
-   pipeline spec naming grain, primary key, cursor, overlap, bounded
-   bootstrap window, deletes behavior, auth failure mode, and checks. The
-   validator enforces the structural half at any time and the declaration
-   half under `--strict`; run `--strict` before the first production write,
-   not just before go-live.
-2. **Never write to SourceMedium datasets**: `sm_*` on a dedicated warehouse
-   or in a project that receives Destinations copies, and `<tenant>_sm_*`
-   and anything else in `sourcemedium-bi` on the shared one. SourceMedium
-   replaces the tables it delivers and removes anything added to them.
-   Bespoke tables live in customer-owned datasets. No exceptions, no
-   "temporary" exceptions.
-3. **Resolve the write target before the first write; never infer it.**
-   Read the active project from the environment (`gcloud config get-value
-   project` or equivalent) and confirm the destination project and dataset
-   against the spec. Treat any project or dataset that differs from the
-   resolved one, including a similarly-named tenant, as untrusted, and
-   stop. Dev and production destinations are named explicitly in the spec;
-   a pipeline that cannot tell which one it is pointed at does not run.
-4. **Never advance a cursor past unwritten data.** Truncated, capped, or
-   failed runs resume from the old position. A zero-row "success" is a
-   failed run until proven structurally empty.
-5. **Every load is idempotent.** MERGE on a stable key or windowed
-   DELETE + INSERT on identical windows. Re-running any window any number
-   of times yields the same table. One writer per window: serialize
-   concurrent backfills and incrementals over the same window with a lease,
-   a scheduler singleton, or a state store. Concurrent DELETE + INSERT
-   destroys data.
-6. **NULL keys never merge.** Any nullable grain column forces a deterministic
-   surrogate key (`SHA256` over the grain, declared as `surrogate_key` in the
-   spec). Test PK uniqueness and not-null on a schedule.
-7. **Money is DECIMAL via strings, quantized before load.** No float
-   intermediates, units declared in the spec, ratios stay FLOAT64.
-8. **Grain changes are rebuilds.** Adding or removing a dimension means a new
-   table plus a full re-walk, never an in-place evolution, never a silent one.
-9. **Measure the source; don't trust the docs.** Pagination stop conditions,
-   money units, history limits, restatement horizons, and timezone closes are
-   proven with live probes and recorded in the spec.
-10. **Coverage over status.** Bootstrap and backfill completion require rows
-    verified in the target, per-window. Exit code zero is not evidence.
-    Dry-run verification and backfill reads first and enforce a bytes cap
-    (`--maximum_bytes_billed` or equivalent); bound the first build to a
-    small window, never all history.
-11. **Bound the write side, not just the read side.** Every backfill campaign
-    declares a ceiling before it starts: maximum windows per run and a bytes
-    or cost budget, both recorded in the spec's `cost` block. On breach, stop
-    and report progress; never widen the ceiling mid-campaign without saying
-    so. A read cap alone does not stop a backfill loop from spending.
-12. **No fabricated data, ever.** If a check cannot run, report the exact
-    failure and stop that scope. If access fails, say which project/dataset
-    failed and what grant is needed.
-13. **Secrets stay secret.** Name them in the spec; only the runtime reads
-    them. Never credentials in code, chat, logs, or specs.
-14. **Destructive operations need explicit human confirmation.** State scope,
-    effect, and rollback before running any of: `CREATE OR REPLACE TABLE`,
-    `TRUNCATE TABLE`, a load job with `WRITE_TRUNCATE` / `bq load --replace`,
-    window `DELETE`s, `DROP` of a table or dataset, production table
-    rebuilds, and full-history re-walks. The first three overwrite a table
-    without the word "delete" appearing anywhere. Treat them as deletes.
-15. **Minimize PII and privilege.** Strip credentials, tokens, and raw PII
-    you have no license to store before the load leaves memory; declare PII
-    columns in the spec and caveats, and declare them again on any egress to
-    a system outside the warehouse. Grant each pipeline write access to its
-    own destinations and read access to SourceMedium datasets, nothing else.
-16. **Keep finance and payroll data restricted.** `sm_restricted` holds
-    finance and payroll tables that only workspace Admins and the teammates
-    they allow may read. A pipeline reads it only when the spec says why,
-    and writes anything derived from it only to a destination restricted to
-    the same people, never to a dataset the wider team reads.
+What was created and where, the statement or code, where it runs and on what schedule, who
+hears if it fails, the checks and their results, the AI instruction saved, and how to undo it.
 
-## Output Contract
+## References
 
-For a new-pipeline job, always return:
-
-1. **Spec**: the validated pipeline spec file (or a diff to it), including
-   grain, keys, cursor/overlap, windows, close, and declared checks.
-2. **Build**: load code / SQL / model definitions, with the layer each
-   belongs to (raw, clean, mart) stated explicitly.
-3. **Validation evidence**: canary results, source-parity sample totals,
-   dry-run bytes for large queries, and which ladder rungs were run.
-4. **Runbook**: schedule, error buckets, freshness expectation, backfill
-   procedure, and the readiness checklist state.
-5. **Caveats**: unmeasured source behaviors, structural emptiness claims,
-   PII columns, and anything the next operator must know.
-
-## Scripts
-
-Run scripts from the skill directory. They are optional helpers; if the agent
-environment cannot execute them, follow the same checks manually.
-
-- `scripts/validate_pipeline_spec.py`: validates a pipeline spec file
-  (YAML or JSON). Errors on: missing source/destination declarations;
-  missing per-stream name, grain, or primary key; a primary key not
-  derivable from the grain without a declared `surrogate_key`; an unknown
-  `load.mode`; merge mode without a cursor or positive overlap;
-  `append_restate` without `restatement_days` and `incremental.window_column`;
-  a destination dataset that is SourceMedium's (`sm_*`, or `<tenant>_sm_*`),
-  or the shared project `sourcemedium-bi`; and any value anywhere in the spec that
-  looks like a live credential rather than a secret name. Exit 0 when valid,
-  exit 2 with reasons when not. Malformed files (bad YAML/JSON, a scalar
-  where a mapping belongs, a missing file) exit 2 with a message, never a
-  traceback. `--strict` promotes warnings (missing auth secret or failure
-  mode, bootstrap window, deletes behavior, timezone close, undeclared money
-  scale, no coverage check) to failures.
-- `scripts/qa_sm_pipeline_skill.py`: package and spec-validator QA harness
-  for this skill.
+- `references/BUILD_ON_TOP.md`: views, scheduled tables, dbt and Dataform,
+  freshness, tests, and definitions that change.
+- `references/LOAD_OUTSIDE_DATA.md`: where a load can run, access, the loader, history,
+  checks, and sending data out.
+- `references/SM_INTEGRATION.md`: SourceMedium's datasets, native options,
+  Destinations, restricted data, join keys, and freshness.

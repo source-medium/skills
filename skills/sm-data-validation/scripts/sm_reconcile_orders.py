@@ -105,6 +105,12 @@ RESIDUAL_CLASSES = {
 }
 
 
+# Classes where the two sides agree: the same order and amounts, an order neither total
+# counts, or point-of-sale orders the operator asked to leave out. Any other class is a
+# difference, even when the differences cancel out in the total.
+AGREEING_CLASSES = {"match", "sm-invalid-unmatched", "sm-channel-unmatched", "channel-basis"}
+
+
 class InputError(Exception):
     pass
 
@@ -915,6 +921,7 @@ def run(args: argparse.Namespace) -> int:
     identity_ok = abs(headline_delta - attributed) <= CENT
     residual = sum((a.net_effect for cls, a in attributions.items() if cls in RESIDUAL_CLASSES), ZERO)
     residual_orders = sum(a.orders for cls, a in attributions.items() if cls in RESIDUAL_CLASSES)
+    differing_orders = sum(a.orders for cls, a in attributions.items() if cls not in AGREEING_CLASSES)
 
     # The operator's quoted figures against what the inputs reproduce.
     quote_lines: List[str] = []
@@ -933,7 +940,7 @@ def run(args: argparse.Namespace) -> int:
         )
 
     sh_count_int = int(sh_count)
-    reconciled = abs(headline_delta) <= tol_total and residual_orders == 0 and sh_count_int == sm_count and quotes_ok
+    reconciled = abs(headline_delta) <= tol_total and differing_orders == 0 and sh_count_int == sm_count and quotes_ok
     if reconciled:
         verdict = "reconciled"
     elif residual_orders == 0 and quotes_ok:

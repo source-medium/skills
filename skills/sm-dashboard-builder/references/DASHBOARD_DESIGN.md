@@ -11,7 +11,7 @@ A good BI dashboard answers one operating question. Structure it in this order:
 3. **Primary trend**: the main time-series needed to understand movement.
 4. **Breakdowns/drilldowns**: ranked dimensions such as channel, product, campaign, store, or source.
 5. **Diagnostics/evidence**: freshness, attribution coverage, missing keys, row counts, caveats, and detail tables.
-6. **SQL receipts**: collapsible, copy/paste queries for each tile.
+6. **Queries**: the SQL behind each tile, collapsed, ready to copy.
 
 ## Design Principles
 
@@ -46,8 +46,8 @@ A good BI dashboard answers one operating question. Structure it in this order:
   - Executive snapshot: last 30/90 days; manual refresh or daily export.
   - Marketing operations: last 7/30 days; daily or intra-day refresh when data supports it.
   - Real-time operations: shorter range and faster refresh only if query cost and freshness allow it.
-- For self-contained HTML snapshots, label the dashboard as point-in-time unless it has a real refresh path.
-- A live Claude or ChatGPT dashboard refreshes through each viewer's connection; show the date its data runs through.
+- For HTML snapshots, label the dashboard as point-in-time unless it has a real refresh path.
+- For a live dashboard in Claude, ChatGPT, or another AI tool, follow `LIVE_DASHBOARDS.md` for dates and refresh.
 
 ## Performance Budgets
 

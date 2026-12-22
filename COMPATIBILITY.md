@@ -1,80 +1,34 @@
-# Agent Compatibility
+# Compatibility
 
-These skills are standard folder-based Agent Skills: each skill lives under
-`skills/<skill-name>/` and contains a required `SKILL.md`.
+Each skill is a standard [Agent Skills](https://agentskills.io) folder: a
+`SKILL.md`, with optional `references/`, `scripts/`, and `assets/`. Any agent that
+reads that format can use them. The scripts are helpers, and every step also works
+without them.
 
-## Recommended Install
+| Agent | Skills | SourceMedium connection |
+|---|---|---|
+| Claude Code | The plugin, or `npx skills add source-medium/skills` | Comes with the plugin. A server you added yourself, or a claude.ai connector, at the same address is used once |
+| Claude, web and desktop | **Customize → Plugins → Add marketplace**, `source-medium/skills` | [Claude's directory](https://claude.ai/directory/connectors/sourcemedium) |
+| Codex | `npx skills add source-medium/skills`. It also reads `agents/openai.yaml` | `codex mcp add`, then `codex mcp login` |
+| Cursor | `npx skills add source-medium/skills` | `~/.cursor/mcp.json` |
+| Others | The `skills` CLI, or copy a folder from `skills/` into the agent's skills directory | [Setup guide](https://docs.sourcemedium.com/ai-analyst/connect-an-ai-assistant) |
 
-Use the `skills` CLI when available:
+Add `--project` or `--global` to the `skills` commands to choose the scope.
 
-```bash
-npx skills add source-medium/skills --skill sm-bigquery-analyst
-npx skills add source-medium/skills --skill sm-dashboard-builder
-npx skills add source-medium/skills --skill sm-pipeline-builder
-npx skills add source-medium/skills --skill sm-data-validation
-```
+Notes:
 
-Update installed copies with:
-
-```bash
-npx skills update sm-bigquery-analyst -y
-npx skills update sm-dashboard-builder -y
-npx skills update sm-pipeline-builder -y
-npx skills update sm-data-validation -y
-```
-
-Use `--project` or `--global` when the agent supports both scopes and you need
-to be explicit.
-
-## Copy-Based Install
-
-For agents that read local skill folders but do not use the `skills` CLI, copy
-the skill directory into the agent's configured skill path:
-
-```bash
-mkdir -p .claude/skills
-cp -R skills/sm-bigquery-analyst .claude/skills/
-cp -R skills/sm-dashboard-builder .claude/skills/
-cp -R skills/sm-pipeline-builder .claude/skills/
-cp -R skills/sm-data-validation .claude/skills/
-```
-
-To update a copied skill, replace the copied folder with the latest folder from
-this repository and rerun the relevant QA command.
-
-After any update, run:
-
-```bash
-python scripts/qa_all_skills.py
-```
-
-When live BigQuery access is available (read-only):
-
-```bash
-python scripts/qa_all_skills.py --project sm-democo
-# Shared warehouse layout:
-python scripts/qa_all_skills.py --project sourcemedium-bi --tenant <tenant> --names-only
-```
-
-This exercises connectivity, warehouse resolution, metadata discovery,
-dry-runs, cost caps, truncation reporting, and every SQL example the skills
-ship. The demo warehouse's values are obfuscated, so never use it to confirm
-that a number or metric definition is correct; use a real tenant warehouse.
-
-## Agent Notes
-
-- Claude Code and Claude-compatible clients usually read `SKILL.md` directly
-  from configured skill directories.
-- Codex/OpenAI-compatible clients may also read `agents/openai.yaml` for display
-  metadata and default prompts.
-- Cursor, Windsurf, OpenClaw-style clients, and other coding agents vary in
-  their skill search paths. If automatic install is unavailable, use the
-  copy-based install path.
-- Scripts are optional helpers. The core instructions remain in `SKILL.md` and
-  `references/`, but running scripts improves reliability and QA evidence.
-- Agents with the SourceMedium MCP connected (Claude, ChatGPT, Claude Code,
-  Codex, Cursor, and others) should use its tools first for SourceMedium
-  metrics; the analyst skill says when to fall back to `bq`.
-- After updating, start a new agent session. A session keeps the SourceMedium
-  tool list it started with, so one begun before 2026-12-03 may still list
-  `shopify_admin_graphql` instead of the eight Shopify tools the skills use.
+- **Start a new session after installing or updating.** An open session keeps the
+  skills and MCP tools it started with.
+- **Tool names carry a prefix** that depends on the agent and on how the server
+  was added, such as `mcp__sourcemedium__query_metrics`. The skills use the plain
+  names.
+- **Use the plugin or the CLI in Claude Code, not both.** Otherwise each skill
+  appears twice.
+- **ChatGPT** uses SourceMedium's own plugin, which carries its own skills.
+- **To build a dashboard in another tool** than the one you are in, ask
+  `sm-dashboard-builder` for a prompt to paste there.
+- **Direct BigQuery and the helper scripts** need a terminal, so they do not apply
+  in Claude's chat.
+- Helper scripts need Python 3.9+. The direct BigQuery ones also need `gcloud` and
+  `bq`. The example loader in `sm-pipeline-builder` needs `uv`, or Python 3.11+ with the two
+  packages it lists.
