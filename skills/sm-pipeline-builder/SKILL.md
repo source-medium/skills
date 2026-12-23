@@ -15,7 +15,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.0"
+  version: "2.1"
   short-description: "Turn proven queries into views, tables, and pipelines."
   requirements: "SourceMedium Pro or Enterprise with an Editor or Admin role, gcloud and bq signed in with the person's own Google account, and the SourceMedium MCP server for discovery and checks. A script that loads outside data also needs somewhere of the brand's own to run, and a Read and write key from an Admin."
 ---

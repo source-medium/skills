@@ -93,6 +93,11 @@ the report date as the row's time, and an overlap as long as the source keeps re
 Rows it no longer returns for those days are then deleted. Without this they stay forever
 and inflate every total.
 
+An empty replacement window stops the loader and leaves existing rows untouched.
+Check that the source returned a complete report before removing any rows.
+`ALLOW_EMPTY` applies only to incremental feeds where an empty response means
+there were no changes.
+
 Create the dataset first, after a yes: `bq mk --dataset --location=US <project>:<your_dataset>`.
 
 ## Load the history
