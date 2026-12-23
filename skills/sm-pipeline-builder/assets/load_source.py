@@ -38,7 +38,7 @@ OVERLAP = timedelta(days=3)  # read this much again each run, to catch late chan
 # source_time is the report date, OVERLAP is how far back it recalculates, and rows the
 # source no longer returns for those days are deleted.
 ROWS_CAN_VANISH = False
-ALLOW_EMPTY = False  # True only if the source can really have nothing new for a whole OVERLAP
+ALLOW_EMPTY = False  # Incremental feeds only. A replacement window needs a verified snapshot.
 MAX_BYTES_BILLED = 20 * 1024**3
 
 
@@ -143,6 +143,8 @@ def main() -> None:
             sys.exit(f"A record has no id or time, so it cannot be loaded safely: id={key!r}")
         rows.append({"id": str(key), "source_time": as_utc(source_time).isoformat(), "payload": record, "loaded_at": now.isoformat()})
     print(f"Fetched {len(rows)} rows from {since:%Y-%m-%d %H:%M} to {until:%Y-%m-%d %H:%M} UTC")
+    if not rows and ROWS_CAN_VANISH:
+        sys.exit("Empty replacement with ROWS_CAN_VANISH. Nothing was written. Verify the source window before removing any rows.")
     if not rows and not ALLOW_EMPTY:
         sys.exit("The source returned nothing. Nothing was written. Find out why before trusting it.")
     if args.dry_run or not rows:

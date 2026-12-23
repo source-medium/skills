@@ -1,5 +1,11 @@
 # Changelog
 
+## December 23, 2026
+
+**sm-pipeline-builder 2.1.** The example loader now stops on an empty
+replacement report even with `ALLOW_EMPTY` enabled. It keeps existing rows
+until you can verify the source.
+
 ## December 22, 2026: MCP first
 
 The skills now read through the SourceMedium MCP by default and use direct

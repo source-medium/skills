@@ -206,6 +206,10 @@ def validate_loader() -> bool:
         results.append(check(name, outcome is not None and not client.writes, f"{outcome} {client.writes}"))
     outcome, client, _ = run([good], argv=["--dry-run"])
     results.append(check("a dry run writes nothing", outcome is None and not client.writes, str(client.writes)))
+    outcome, client, _ = run([], ALLOW_EMPTY=True)
+    results.append(check("an empty incremental feed can succeed without writes", outcome is None and not client.writes, str(outcome)))
+    outcome, client, _ = run([], ALLOW_EMPTY=True, ROWS_CAN_VANISH=True)
+    results.append(check("an empty replacement cannot silently keep old rows", "ROWS_CAN_VANISH" in str(outcome) and not client.writes, str(outcome)))
     outcome, client, _ = run([("a1", "2026-01-05", {})], argv=["--since", "2026-01-01", "--until", "2026-02-01"], ROWS_CAN_VANISH=True)
     window = [("since", datetime(2026, 1, 1, tzinfo=UTC)), ("until", datetime(2026, 2, 1, tzinfo=UTC))]
     results.append(check("vanished rows are deleted only inside the window read", outcome is None and client.params == window, f"{outcome} {client.params}"))
