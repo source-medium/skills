@@ -111,14 +111,22 @@ def validate_evals() -> bool:
     return check("every eval has a prompt and expectations", shaped) and ok
 
 
+class FakeNotFound(Exception):
+    """Stands in for google.api_core.exceptions.NotFound."""
+
+
 class FakeBigQuery:
     """Stands in for the client: remembers every write, and holds one newest time."""
 
-    def __init__(self, newest: datetime | None):
-        self.newest, self.writes, self.loaded, self.params = newest, [], [], {}
+    def __init__(self, newest: datetime | None, *, missing_dataset: bool = False):
+        self.newest = newest
+        self.missing_dataset = missing_dataset
+        self.writes, self.loaded, self.params = [], [], {}
 
-    def list_tables(self, _dataset):
-        return [types.SimpleNamespace(table_id="points")] if self.newest else []
+    def get_table(self, _table):
+        if self.missing_dataset or self.newest is None:
+            raise FakeNotFound("table or dataset not found")
+        return types.SimpleNamespace(table_id="points")
 
     def query(self, sql, job_config=None):
         row = types.SimpleNamespace(t=self.newest, n=1, ids=1, newest=self.newest)
@@ -150,7 +158,17 @@ def load_loader():
     bigquery.QueryJobConfig = lambda **k: types.SimpleNamespace(**k)
     cloud = types.ModuleType("google.cloud")
     cloud.bigquery = bigquery
-    fakes = {"google": types.ModuleType("google"), "google.cloud": cloud, "google.cloud.bigquery": bigquery}
+    exceptions = types.ModuleType("google.api_core.exceptions")
+    exceptions.NotFound = FakeNotFound
+    api_core = types.ModuleType("google.api_core")
+    api_core.exceptions = exceptions
+    fakes = {
+        "google": types.ModuleType("google"),
+        "google.api_core": api_core,
+        "google.api_core.exceptions": exceptions,
+        "google.cloud": cloud,
+        "google.cloud.bigquery": bigquery,
+    }
     for name in ("requests", "requests.adapters", "urllib3", "urllib3.util", "urllib3.util.retry"):
         fakes[name] = types.ModuleType(name)
     fakes["requests.adapters"].HTTPAdapter = fakes["urllib3.util.retry"].Retry = object
@@ -165,9 +183,9 @@ def validate_loader() -> bool:
     module, bigquery = load_loader()
     module.TABLE = "acme-warehouse.loyalty_raw.points"
 
-    def run(records, newest=None, argv=(), **settings):
+    def run(records, newest=None, argv=(), missing_dataset=False, **settings):
         """Return what the run exited with (None when it finished), the client, and the window read."""
-        client, seen = FakeBigQuery(newest), []
+        client, seen = FakeBigQuery(newest, missing_dataset=missing_dataset), []
 
         def fetch(since, until):
             seen.append((since, until))
@@ -206,6 +224,14 @@ def validate_loader() -> bool:
         results.append(check(name, outcome is not None and not client.writes, f"{outcome} {client.writes}"))
     outcome, client, _ = run([good], argv=["--dry-run"])
     results.append(check("a dry run writes nothing", outcome is None and not client.writes, str(client.writes)))
+    outcome, client, seen = run([good], argv=["--dry-run"], missing_dataset=True)
+    results.append(
+        check(
+            "a dry run before dataset creation starts at START and writes nothing",
+            outcome is None and seen[0][0] == module.START and not client.writes,
+            f"{outcome} {seen} {client.writes}",
+        )
+    )
     outcome, client, _ = run([], ALLOW_EMPTY=True)
     results.append(check("an empty incremental feed can succeed without writes", outcome is None and not client.writes, str(outcome)))
     outcome, client, _ = run([], ALLOW_EMPTY=True, ROWS_CAN_VANISH=True)

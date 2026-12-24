@@ -54,17 +54,22 @@ works in a page that reloads.
 ### Headline numbers
 
 ```json
-{"metrics": ["order_net_revenue", "order_count", "average_order_value_net", "new_customer_order_count"],
+{"metrics": ["order_net_revenue_summary", "order_count_summary", "average_order_value_net_summary"],
  "last": {"count": 30, "unit": "day"}, "grain": "total"}
 ```
 
-One row, four numbers. Do not build a headline by adding up the trend chart's rows: see
-[What you can add up](#what-you-can-add-up).
+One row, three numbers matching SourceMedium dashboards, Insights reports, and the iPhone
+app (refunds counted on the day processed). For valid-order or order-attribute splits such
+as new customers, product, or country, use the `obt_orders` metrics (`order_net_revenue`,
+`order_count`, `average_order_value_net`, `new_customer_order_count`) instead. Do not build
+a headline by adding up the trend chart's rows: see [What you can add up](#what-you-can-add-up).
 
 ### A headline and its change
 
 **The last full week or month, against the one before.** Ask for two. Each row is right on
-its own, for any metric. Work out the change on the page:
+its own, for any metric. Work out the change on the page (this example uses `obt_orders`
+metrics so `returning_customers` shares one call; use `*_summary` metrics when matching
+executive summary dashboards):
 
 ```json
 {"metrics": ["order_net_revenue", "average_order_value_net", "returning_customers"],
@@ -109,9 +114,13 @@ period in progress, add `"include_current": true`, and draw the last point as un
 ### A breakdown
 
 ```json
-{"metrics": ["order_net_revenue", "order_count", "average_order_value_net"],
+{"metrics": ["order_net_revenue_summary", "order_count_summary", "average_order_value_net_summary"],
  "last": {"count": 30, "unit": "day"}, "grain": "total", "group_by": ["sm_channel"]}
 ```
+
+For breakdowns by order attributes that the executive summary does not carry (such as
+country, discount code, or new vs repeat), use `order_net_revenue`, `order_count`, and
+`average_order_value_net` on `obt_orders`.
 
 - Rows arrive in name order, not by size. Sort them on the page.
 - Rates are already right for each row. To fold small rows into "Other", add up the parts

@@ -41,9 +41,14 @@ Describe a table before relying on it.
 ## Reading the metric catalog
 
 - An alias resolves through its preferred metric (`aov` to
-  `average_order_value_net`). Two similar names can still differ. `cpa` divides
-  spend by distinct new customers, and `customer_acquisition_cost` divides by
-  first orders. Say which one you used.
+  `average_order_value_net`). Two similar names can still differ.
+  `average_order_value_net_summary` (on `rpt_executive_summary_daily`) is the
+  AOV shown on SourceMedium dashboards, Insights reports, and the iPhone app,
+  counting refunds on the day processed. `average_order_value_net` (on
+  `obt_orders`) counts valid orders by order date for attribute splits the
+  executive summary does not carry, such as product, country, or customer.
+  `cpa` divides spend by distinct new customers, and `customer_acquisition_cost`
+  divides by first orders. Say which one you used.
 - `calculation` is documentation, not SQL. Its `[filter applied]` is in
   `filter_condition`, written with real column names.
 - `metric_time_expression` is the date the metric reports on.

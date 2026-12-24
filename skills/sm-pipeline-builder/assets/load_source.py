@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import requests
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -133,7 +134,11 @@ def main() -> None:
     since = args.since
     if since is None:
         # The table itself is the bookmark, so it can never be ahead of the data.
-        exists = any(t.table_id == TABLE.split(".")[2] for t in client.list_tables(TABLE.rsplit(".", 1)[0]))
+        try:
+            client.get_table(TABLE)
+            exists = True
+        except NotFound:
+            exists = False
         newest = next(iter(query(f"SELECT MAX(source_time) AS t FROM `{TABLE}`").result())).t if exists else None
         since = min(newest, now) - OVERLAP if newest else START
 
