@@ -15,7 +15,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.1"
+  version: "2.2"
   short-description: "Turn proven queries into views, tables, and pipelines."
   requirements: "SourceMedium Pro or Enterprise with an Editor or Admin role, gcloud and bq signed in with the person's own Google account, and the SourceMedium MCP server for discovery and checks. A script that loads outside data also needs somewhere of the brand's own to run, and a Read and write key from an Admin."
 ---
@@ -31,6 +31,7 @@ job that needs direct BigQuery. The SourceMedium MCP reads. This skill writes.
 | If the need is | Then |
 |---|---|
 | A SourceMedium metric, or a table that already exists | Use it. Search the catalog with `search_data_catalog` first |
+| A different calculation for a SourceMedium metric, or a new workspace metric | Draft it with `draft_metric_definition` so dashboards, Insights, and `query_metrics` share one definition once an Admin publishes it. Preview it with `draft_id` in `query_metrics` |
 | A shared rule, such as "wholesale never counts" | Save an AI instruction. A sentence is easier to keep right than a table. It guides agents and does not change a SourceMedium metric |
 | Raw records from a source SourceMedium connects | Select the table under **Warehouse → Raw data**. An Admin or Editor's agent can add it with `add_raw_tables` |
 | SourceMedium's own tables in a project the brand owns | **Warehouse → Destinations** |

@@ -15,7 +15,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.0"
+  version: "2.1"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
@@ -114,13 +114,17 @@ Finish with `assets/dashboard_publish_checklist.md`.
 
 ## Where it can live
 
-Build where they asked. If they have not said, use the tool you are in. Two things are
+Build where they asked. If they have not said, use the tool you are in. Three things are
 worth one sentence:
 
 - SourceMedium already ships dashboards for sales, marketing, retention, and more. If one
   answers the question, say so. `navigate_workspace` gives the link to **Dashboards**.
-- If they want an app in code, SourceMedium's own app template is a better start than an
-  empty project.
+- To add or change a report in the hosted Reporting App from a coding agent with a
+  terminal, use `get_app` to find the app and check draft builds, and `get_git_access` for
+  temporary access to a private copy (Admins and Editors with access to every brand; only a
+  person can publish it).
+- If they want to self-host an app in code, SourceMedium's own app template is a better
+  start than an empty project.
 
 `references/INTERFACES.md` covers what each place needs from the data.
 

@@ -24,8 +24,8 @@ MAX_DESCRIPTION = 1024
 # A typed list of sales channels copies part of a metric definition, and goes
 # stale when SourceMedium starts counting another channel.
 TYPED_CHANNELS = re.compile(r"sm_channel\s+(?:NOT\s+)?IN\s*\(\s*['\"]", re.IGNORECASE)
-TOOL_NAME = re.compile(r"`((?:get|list|run|search|query|start|cancel|save|add|prepare|navigate|meta)_[a-z_]+)`")
-NOT_TOOLS = {"run_id", "start_date"}
+TOOL_NAME = re.compile(r"`((?:get|list|run|search|query|start|cancel|save|add|prepare|navigate|meta|draft|submit)_[a-z_]+)`")
+NOT_TOOLS = {"run_id", "start_date", "draft_orders", "draft_id"}
 QUICK_VALIDATE = Path(os.environ["SKILL_QUICK_VALIDATE"]) if os.environ.get("SKILL_QUICK_VALIDATE") else None
 
 

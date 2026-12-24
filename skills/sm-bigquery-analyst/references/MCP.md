@@ -113,10 +113,16 @@ minutes. Selected raw tables are readable on every paid plan once delivered.
 
 ## Changes to the workspace
 
-A few tools change shared settings. Use them only when the person asks, show
-what will change, and get a yes first. They need a direct Admin or Editor with
-access to the whole workspace.
+A few tools change shared settings or draft workspace changes. Use them only
+when the person asks, show what will change, and get a yes first. Most need a
+direct Admin or Editor with access to the whole workspace.
 
+- **`draft_metric_definition`** drafts a workspace calculation for a catalog
+  metric or a new `workspace_*` metric, and returns a review link for an Admin
+  to publish. Any direct member with access to every brand can ask for a draft;
+  nothing changes until an Admin publishes it. Pass `draft_id` to
+  `query_metrics` to compare numbers with an unpublished draft (the response
+  says when a draft was used).
 - **`save_ai_instruction`** stores guidance every teammate's agent then reads:
   one for the workspace, one for each table. It **replaces the whole text**. Read
   the current one first (`get_data_context` or a table description), merge the
@@ -129,6 +135,9 @@ access to the whole workspace.
   `search_data_catalog` with `raw_source` first. Choosing the first table from a
   source can pause collection of its other tables, so name them before asking.
 - **`prepare_invitation`** returns a link. A person sends the invitation.
+- **`get_app`** and **`get_git_access`** let Admins and Editors with access to
+  every brand inspect and edit a private copy of the hosted Reporting App from a
+  coding agent with a terminal; only a person can publish changes.
 
 `navigate_workspace` finds the link to any workspace page. `get_mcp_usage` and
 `get_workspace_activity` show past calls and setting changes.

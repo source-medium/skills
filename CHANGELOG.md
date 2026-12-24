@@ -2,9 +2,14 @@
 
 ## December 23, 2026
 
-**sm-pipeline-builder 2.1.** The example loader now stops on an empty
-replacement report even with `ALLOW_EMPTY` enabled. It keeps existing rows
-until you can verify the source.
+- **`sm-bigquery-analyst` 3.1, `sm-dashboard-builder` 2.1, `sm-pipeline-builder` 2.2.**
+  Documented `average_order_value_net_summary` versus `average_order_value_net`,
+  added guidance for `draft_metric_definition`, `draft_id`,
+  `get_app`, and `get_git_access`, and updated `assets/load_source.py` to handle
+  a missing dataset cleanly during `--dry-run`.
+- **`sm-pipeline-builder` 2.1.** The example loader now stops on an empty
+  replacement report even with `ALLOW_EMPTY` enabled. It keeps existing rows
+  until you can verify the source.
 
 ## December 22, 2026: MCP first
 

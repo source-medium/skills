@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.0"
+  version: "3.1"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---
@@ -151,9 +151,15 @@ Include the `request_id` when reporting a problem.
 
 ## When the answer should last
 
-- **They settled a definition** ("wholesale never counts"): offer to save it as
-  an AI instruction, so every teammate's agent uses it. Saving replaces the whole
-  text, so read the current one and merge first (`references/MCP.md`).
+- **They want a metric itself calculated differently** across dashboards,
+  Insights, and `query_metrics` (or a new workspace metric): offer to draft it
+  with `draft_metric_definition`, and preview it with `draft_id` in
+  `query_metrics` (`references/MCP.md`). Nothing changes until a workspace Admin
+  reviews and publishes the draft.
+- **They settled a working rule or table note** ("wholesale never counts"):
+  offer to save it as an AI instruction with `save_ai_instruction`, so every
+  teammate's agent reads it. Saving replaces the whole text, so read the current
+  one and merge first (`references/MCP.md`).
 - **They will ask again on a schedule**: `references/RECURRING_JOBS.md`.
 - **Others need to look at it**: `sm-dashboard-builder`.
 - **Several queries share the same long SQL**: save it as a view or table with
