@@ -1,5 +1,17 @@
 # Changelog
 
+## December 24, 2026
+
+- **`sm-bigquery-analyst` 3.2, `sm-dashboard-builder` 2.2.** CAC is now one
+  `query_metrics` call, `customer_acquisition_cost`, and so is any other metric
+  that spans tables. The skills split a metric into parts only when the call is
+  refused. With `publish_app`, an agent can publish a dashboard change, on your
+  explicit instruction and once you have enabled team publishing for it. Cohort
+  LTV reads every published sales channel, not only two.
+- **TikTok GMV Max, in those two and `sm-data-validation` 0.4.** The skills no
+  longer leave all GMV Max spend out of CPC, CTR, and CPM. Only spend with no
+  reported clicks or impressions, such as LIVE GMV Max, stays out.
+
 ## December 23, 2026
 
 - **`sm-bigquery-analyst` 3.1, `sm-dashboard-builder` 2.1, `sm-pipeline-builder` 2.2.**

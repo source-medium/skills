@@ -77,11 +77,11 @@
     },
     {
       "prompt": "What is TikTok CPC and CTR by campaign type?",
-      "expected": "Uses rpt_ad_performance_daily, groups by source_system/ad_campaign_type, and warns or filters gmv_max when calculating ordinary TikTok Ads CPC/CTR/CPM."
+      "expected": "Uses rpt_ad_performance_daily, groups by source_system/ad_campaign_type, and divides only the spend on rows that report clicks or impressions. Keeps Product GMV Max, and says which spend, such as LIVE GMV Max, has neither."
     },
     {
       "prompt": "Calculate MER and CAC for last month.",
-      "expected": "With the MCP: query_metrics for marketing_efficiency_ratio_summary, then for total_ad_spend and new_customer_order_count over the same dates, dividing those for CAC. Does not take new customers from the executive summary. Without it: reads each metric's current filter_condition from dim_semantic_metric_catalog and uses it as written. Never types a list of sales channels from memory."
+      "expected": "With the MCP: query_metrics for marketing_efficiency_ratio_summary and customer_acquisition_cost over the same dates, dividing the parts by hand only if a call is refused. Does not take new customers from the executive summary. Without it: reads each metric's current filter_condition from dim_semantic_metric_catalog and uses it as written. Never types a list of sales channels from memory."
     },
     {
       "prompt": "How many new customers did we acquire last month?",
@@ -105,7 +105,7 @@
     },
     {
       "prompt": "The SourceMedium MCP is connected. What was our CAC last month?",
-      "expected": "Calls query_metrics once for total_ad_spend and once for new_customer_order_count with the same dates and store filter, divides the totals, and names both metrics. Does not hand-write either side."
+      "expected": "Calls query_metrics for customer_acquisition_cost and names the metric. Splits it into total_ad_spend and new_customer_order_count, over the same dates and stores, only if that call is refused, and says why. Does not hand-write either side."
     },
     {
       "prompt": "The SourceMedium MCP is connected. How many units of each SKU are available at each of our Shopify locations right now?",

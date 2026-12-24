@@ -149,8 +149,10 @@ Marketing:
 - Scorecards: ad spend, platform ROAS, MER, CAC, new customer revenue
 - Trend: spend and platform-reported revenue by platform
 - Breakdown: campaign type, channel, platform
-- Caveat: TikTok GMV Max rows (`ad_campaign_type = 'gmv_max'`) carry spend with
-  NULL clicks and impressions; exclude them from CPC, CTR, and CPM tiles and say so
+- Caveat: some spend has NULL clicks and impressions, such as TikTok LIVE GMV Max
+  and Shopify Shop Campaigns. In CPC and CPM tiles, divide only the spend on rows where
+  `ad_impressions` or `ad_clicks` is not NULL, as the catalog's own metrics do.
+  Do not drop all of GMV Max: Product GMV Max reports both
 
 Products:
 
@@ -174,8 +176,9 @@ Retention/LTV (cohort table
 `rpt_cohort_ltv_by_first_valid_purchase_attribute_no_product_filters`):
 
 - Pin one `sm_order_line_type` and one `acquisition_order_filter_dimension`
-  (`no_filters` for the whole cohort); the table publishes `online_dtc` and
-  `amazon` as separate rows, so filter `sm_channel` or sum across it.
+  (`no_filters` for the whole cohort); each published sales channel has its own
+  rows (`SELECT DISTINCT sm_channel` lists them), so filter `sm_channel` or sum
+  across it.
 - LTV is `SAFE_DIVIDE(SUM(cumulative_order_net_revenue), SUM(cohort_size))` at the
   displayed grain, never an average of per-row ratios.
 - Show only mature offsets: for N months, `cohort_month` at least N + 1 months

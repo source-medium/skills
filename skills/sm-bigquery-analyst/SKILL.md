@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.1"
+  version: "3.2"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---
@@ -75,16 +75,19 @@ aggregated query.
 3. **Anchor on the governed number.** If a SourceMedium metric matches the
    question, call `query_metrics` first for the period and scope asked about.
    This is the figure their dashboards show.
-4. **Build cross-table ratios from governed parts.** `query_metrics` refuses
-   metrics that span tables, such as CAC, MER, and blended ROAS.
-   - MER and blended ROAS: `marketing_efficiency_ratio_summary` answers in one call,
-     on the sales-report basis: a refund counts on the day it was processed. Show it
-     with `order_net_revenue_summary`. Beside `order_net_revenue`, which puts a refund
-     on its order's day, divide that by `total_ad_spend` instead. Say which you used.
-   - CAC, and any other: call it once for each of the metric's `dependencies`, with
-     the same dates, grain, and store filter, then divide. With `last`, check that both
-     results cover the same `start_date` and `end_date` first. If not, ask for both
-     again with the earlier result's dates.
+4. **Ask for a ratio by name too, even when it spans tables.** `query_metrics`
+   adds up each side on its own table, for the same dates, then divides. It also uses
+   the workspace's own definition, if it has published one.
+   - CAC: `customer_acquisition_cost`.
+   - MER and blended ROAS: `marketing_efficiency_ratio_summary` is on the sales-report
+     basis: a refund counts on the day it was processed. Show it with
+     `order_net_revenue_summary`. Beside `order_net_revenue`, which puts a refund on
+     its order's day, use `marketing_efficiency_ratio` instead. Say which you used.
+   - Split a metric only when `query_metrics` refuses it, and say why it refused. Call
+     it once for each of the metric's `dependencies`, with the same dates, grain, and
+     store filter, then divide. With `last`, check that both results cover the same
+     `start_date` and `end_date` first. If not, ask for both again with the earlier
+     result's dates.
 
    This keeps SourceMedium's filters, which change when it adds a sales channel.
    Do not retype them, and do not swap in a similar metric: the executive

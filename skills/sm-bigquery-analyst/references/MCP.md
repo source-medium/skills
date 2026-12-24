@@ -137,7 +137,10 @@ direct Admin or Editor with access to the whole workspace.
 - **`prepare_invitation`** returns a link. A person sends the invitation.
 - **`get_app`** and **`get_git_access`** let Admins and Editors with access to
   every brand inspect and edit a private copy of the hosted Reporting App from a
-  coding agent with a terminal; only a person can publish changes.
+  coding agent with a terminal. A person publishes it with the review link, or asks
+  you to with **`publish_app`** after turning on team publishing for your client.
+  Publish or undo only on their explicit instruction. A request to edit or preview is
+  not one.
 
 `navigate_workspace` finds the link to any workspace page. `get_mcp_usage` and
 `get_workspace_activity` show past calls and setting changes.
@@ -160,7 +163,7 @@ cover. Admins change this under Team → Data access.
 
 | Result | Do |
 |---|---|
-| `query_metrics` names a metric spread over several tables | Call it for each side and divide. `SKILL.md`, section 3, covers MER |
+| `query_metrics` cannot combine the tables | Drop a `group_by` or filter column that one table lacks, or use `day` grain instead of `hour`. If it still refuses, call it for each side and divide, as `SKILL.md`, section 3, describes |
 | `QUERY_SCOPE_DENIED` | Check the table is one the catalog lists, then the person's access above. Do not look for a way around it |
 | `QUERY_TOO_EXPENSIVE` | Filter the partition field, select fewer columns, or aggregate. Direct BigQuery only if the read is needed in full |
 | `QUERY_TIMEOUT` | Narrow it, or send it once with `start_query`. The same call times out again |
