@@ -57,8 +57,10 @@ Describe a table before relying on it.
   already a percentage. An expression ending in `* 100` tells you which.
 - A metric that counts distinct people, such as `returning_customers`, cannot be
   added up across days. Someone who bought twice is counted twice.
-- `Multiple models` means the two sides live on different tables. Get each side
-  separately, on the same dates, and divide the totals.
+- `Multiple models` means the two sides live on different tables. `query_metrics`
+  combines them in one call. Do not group that call by `source_system`: it is the
+  store's platform on orders and the ad platform on spend. In your own SQL, total
+  each side on its own table for the same dates, then divide the totals.
 - A `..._summary` metric is not always its namesake. Compare the filters before
   using one for the other. Its net revenue also counts a refund on the day it was
   processed, where order metrics count it on the order's day. Say which you used.
@@ -146,8 +148,10 @@ Describe a table before relying on it.
   channel the ads sell through, so Meta, Google, and TikTok share one value.
 - `ad_platform_reported_revenue` is what the ad platform claims. It is not order
   revenue. Blended ROAS and MER use order revenue.
-- TikTok GMV Max (`ad_campaign_type = 'gmv_max'`) has spend with no clicks or
-  impressions. Leave it out of CPC, CTR, and CPM, and say so.
+- Some spend has no clicks or impressions reported, such as TikTok LIVE GMV Max
+  and Shopify Shop Campaigns. The catalog's CPC and CPM leave it out. In your own SQL,
+  divide only the spend on rows where `ad_impressions` or `ad_clicks` is not
+  NULL. Do not drop all of GMV Max: Product GMV Max reports both.
 
 ## Cohort LTV
 

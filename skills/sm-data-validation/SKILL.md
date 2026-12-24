@@ -16,7 +16,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "0.3"
+  version: "0.4"
   short-description: "Reconcile SourceMedium data against the source platform's own records."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP, with data access to all brands (the extract is custom SQL). Python 3.9+ for the Shopify comparator. One way to read the source platform's own records: for Shopify, the MCP's Shopify tools, a raw table in the warehouse, a browser signed in to Shopify admin, or a CSV someone exports. See Before you start."
 ---

@@ -19,7 +19,7 @@ Examples that name operator-owned tables (`<your_project>`, `<join_key>`, ...)
 cannot run here and are skipped by name.
 
 A ```json example with `metrics` is a query_metrics call. Its metrics must be in the
-live catalog and share one table, and its columns must be on that table.
+live catalog, and its columns must be on every table they read.
 
     python scripts/qa_sql_examples.py --project sm-democo
     python scripts/qa_sql_examples.py --project sourcemedium-bi --tenant <tenant> --names-only
@@ -125,32 +125,47 @@ def metric_calls() -> list[tuple[str, dict]]:
     return found
 
 
+def tables_read(catalog: dict[str, dict], names: list[str]) -> set[str]:
+    """Every table these metrics read, through their aliases and the metrics they are built on."""
+    tables, seen, queue = set(), set(), list(names)
+    while queue:
+        name = queue.pop()
+        if name in seen or name not in catalog:
+            continue
+        seen.add(name)
+        row = catalog[name]
+        if row["preferred_metric_name"] in catalog:
+            queue.append(row["preferred_metric_name"])
+            continue
+        # A metric built from several tables names no one table: "Multiple models".
+        if re.fullmatch(r"\w+", row["underlying_model"] or ""):
+            tables.add(row["underlying_model"])
+        queue.extend(re.findall(r"\w+", row["dependent_metrics"] or ""))
+    return tables
+
+
 def check_metric_calls(project: str, location: str | None, datasets: dict[str, str]) -> list[str]:
     """Return one failure message per query_metrics example the catalog would refuse."""
     calls = metric_calls()
-    names = sorted({name for _, call in calls for name in call["metrics"]})
-    listed = ", ".join(f"'{name}'" for name in names)
     rows, _ = execute(
         project, location,
-        f"SELECT metric_name, underlying_model FROM `{project}.{datasets['sm_metadata']}.dim_semantic_metric_catalog` "
-        f"WHERE metric_name IN ({listed})",
+        "SELECT metric_name, preferred_metric_name, underlying_model, dependent_metrics "
+        f"FROM `{project}.{datasets['sm_metadata']}.dim_semantic_metric_catalog`",
         max_bytes_billed=MAX_BYTES, max_rows=1000,
     )
-    tables = {row["metric_name"]: row["underlying_model"] for row in rows}
+    catalog = {row["metric_name"]: row for row in rows}
     failures = []
     for where, call in calls:
-        missing = [name for name in call["metrics"] if name not in tables]
-        used = {tables[name] for name in call["metrics"] if name in tables}
-        columns = [*call.get("group_by", []), *(f["column"] for f in call.get("filters", []))]
+        missing = [name for name in call["metrics"] if name not in catalog]
         if missing:
             failures.append(f"FAIL {where}\n  not in the catalog: {', '.join(missing)}")
-        elif len(used) != 1:
-            failures.append(f"FAIL {where}\n  metrics span tables: {', '.join(sorted(used))}")
-        elif columns:
-            try:
-                dry_run(project, location, f"SELECT {', '.join(columns)} FROM `{project}.{datasets['sm_transformed_v2']}.{used.pop()}`")
-            except BqError as exc:
-                failures.append(f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}")
+            continue
+        columns = [*call.get("group_by", []), *(f["column"] for f in call.get("filters", []))]
+        try:
+            for table in sorted(tables_read(catalog, call["metrics"])) if columns else []:
+                dry_run(project, location, f"SELECT {', '.join(columns)} FROM `{project}.{datasets['sm_transformed_v2']}.{table}`")
+        except BqError as exc:
+            failures.append(f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}")
     print(f"{len(calls) - len(failures)} of {len(calls)} query_metrics examples match the catalog")
     return failures
 

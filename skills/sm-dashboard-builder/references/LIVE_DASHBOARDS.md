@@ -32,8 +32,8 @@ days" stays on the day you built it, and nothing looks broken.
   the tool has no `last`, refresh its SourceMedium tools. Until then, have the page work
   out both dates on every load.
 - In `run_bigquery_sql`, use `CURRENT_DATE('<store_timezone>')`.
-- Where a chart needs a second call with dates from the first, such as a comparison or CAC,
-  have the page work them out on every load.
+- Where a chart needs a second call with dates from the first, such as a comparison, have
+  the page work them out on every load.
 - Leave `conversation_id` out.
 
 **Show the date the data runs through.** Take it from the result's `end_date`, or the latest
@@ -68,8 +68,8 @@ Using SourceMedium, build a dashboard that helps [who] decide [what].
 Charts:
 1. [Question]. Call query_metrics with exactly: [tested arguments, using last]
 2. [Question]. Call run_bigquery_sql with exactly: [tested SQL]
-3. [Ratio]. Call query_metrics with [top] and with [bottom]. If their start_date and
-   end_date differ, call both again with the dates of the one that ends first. Then divide.
+3. [Ratio with no metric of its own]. Call query_metrics with exactly: [tested arguments,
+   with both parts as metrics, using last]. Then divide each row.
 
 Never save typed dates.
 Rows are in data.rows, and numbers arrive as text, so convert them.

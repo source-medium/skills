@@ -15,7 +15,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.1"
+  version: "2.2"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
@@ -58,13 +58,13 @@ brands, who cannot run SQL.
 
 | Chart | Call |
 |---|---|
-| Headline numbers | `query_metrics`, `grain: "total"`, several metrics from one table |
+| Headline numbers | `query_metrics`, `grain: "total"`, several metrics in one call |
 | A headline and its change | Two weeks or months in one call, a ready-made comparison metric, or a second `total` call |
 | A trend | `grain` of `day`, `week`, or `month`, with `last` in the same unit |
 | A breakdown | `grain: "total"` with `group_by`. Sort the rows on the page |
 | Ads by platform | `group_by: ["source_system"]`. On ad data, `sm_channel` is not the platform |
 | MER | `marketing_efficiency_ratio_summary` |
-| CAC | Two calls, `total_ad_spend` and `new_customer_order_count`, then divide |
+| CAC | `customer_acquisition_cost` |
 | Today so far | `grain: "hour"`, for metrics with live data |
 | Products, cohorts, the brand's own tables | `run_bigquery_sql`, aggregated to what the chart draws |
 
@@ -121,8 +121,9 @@ worth one sentence:
   answers the question, say so. `navigate_workspace` gives the link to **Dashboards**.
 - To add or change a report in the hosted Reporting App from a coding agent with a
   terminal, use `get_app` to find the app and check draft builds, and `get_git_access` for
-  temporary access to a private copy (Admins and Editors with access to every brand; only a
-  person can publish it).
+  temporary access to a private copy (Admins and Editors with access to every brand). A
+  person publishes it, or asks you to with `publish_app` after turning on team publishing
+  for your client. Publish only on their explicit instruction.
 - If they want to self-host an app in code, SourceMedium's own app template is a better
   start than an empty project.
 

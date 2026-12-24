@@ -39,8 +39,10 @@ Read three things on each metric:
 
 - **`description`**: what it counts. Two metrics with similar names often differ here, for
   example by refund date or sales channel.
-- **`underlying_model`**: its table. Metrics on the same table go in one call and share
-  dates. Metrics on different tables need a call each.
+- **`underlying_model`**: its table. One call can combine metrics on different tables, for
+  the same dates. A `group_by` or filter column must then be on every one of them, and mean
+  the same thing: `source_system` is the store's platform on orders and the ad platform on
+  ads.
 - **`preferred_metric`**, when present: use that name.
 
 For breakdowns, describe the table once with `tables` and `columns` to get exact column
@@ -152,20 +154,15 @@ order's date, so the two do not match. Use one of them across the dashboard, and
 
 ### CAC
 
-CAC is spread over two tables, so make two calls and divide on the page:
-
 ```json
-{"metrics": ["total_ad_spend"], "last": {"count": 12, "unit": "week"}, "grain": "week"}
+{"metrics": ["customer_acquisition_cost", "total_ad_spend", "new_customer_order_count"],
+ "last": {"count": 12, "unit": "week"}, "grain": "week"}
 ```
 
-```json
-{"metrics": ["new_customer_order_count"], "last": {"count": 12, "unit": "week"}, "grain": "week"}
-```
-
-The two can settle on different days. Compare their `start_date` and `end_date`. If they
-differ, call both again with the dates of the one that ends first. Spend in a period with no
-new customers has no CAC: leave a gap. Do not use the new customers in the executive
-summary, which are not limited to the sales channels CAC counts.
+Spend and new customers are on different tables. The call adds up each one for the same
+dates, then divides. Spend in a period with no new customers has no CAC: leave a gap. Do not
+use the new customers in the executive summary, which are not limited to the sales channels
+CAC counts.
 
 ### Today, by the hour
 
@@ -256,8 +253,7 @@ LIMIT 20
 
 | The message says | Do |
 |---|---|
-| A metric lives on another table than the rest | One call for each table |
-| The catalog does not name one table (`mer`, `customer_acquisition_cost`) | The MER or CAC calls above |
+| Its tables cannot be combined, or a column is not on one of them | Drop the `group_by` or filter that one table lacks, or use `day` grain instead of `hour`. If it still refuses, make one call for each table with the same dates, then divide |
 | It is a running total | Use `day` grain and read the last row |
 | It has no Live counterpart | Use `day` grain, or a metric that has one |
 | Unknown metric | Search the catalog. Do not write your own version of a metric it has |

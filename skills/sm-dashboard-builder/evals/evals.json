@@ -81,7 +81,7 @@
       "should_trigger": true,
       "expectations": [
         "agrees on the metrics and runs each call before writing anything for ChatGPT",
-        "asks for MER as marketing_efficiency_ratio_summary, and CAC as total_ad_spend divided by new_customer_order_count over the same dates",
+        "asks for MER as marketing_efficiency_ratio_summary and CAC as customer_acquisition_cost, dividing the parts on the page only if a call is refused",
         "hands over a prompt with the tested calls inside if this session cannot create the page there",
         "says SourceMedium must be connected where the page runs, and keeps the page private until it is checked"
       ]
