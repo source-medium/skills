@@ -47,8 +47,8 @@ Describe a table before relying on it.
   counting refunds on the day processed. `average_order_value_net` (on
   `obt_orders`) counts valid orders by order date for attribute splits the
   executive summary does not carry, such as product, country, or customer.
-  `cpa` divides spend by distinct new customers, and `customer_acquisition_cost`
-  divides by first orders. Say which one you used.
+  Say which one you used. `cpa` resolves to `customer_acquisition_cost`, which
+  divides spend by first orders.
 - `calculation` is documentation, not SQL. Its `[filter applied]` is in
   `filter_condition`, written with real column names.
 - `metric_time_expression` is the date the metric reports on.
