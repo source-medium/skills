@@ -122,12 +122,14 @@ worth one sentence:
 - To add or change a report in the hosted Reporting App from a coding agent with a
   terminal, choose the SourceMedium connection offering both `get_app` and
   `get_git_access`. Admins and Editors with access to every brand can approve personal
-  edits. Show the approval link and keep checking in the same session. Use
-  `wait_seconds` on `get_app` when offered. Never approve for the person.
+  edits. Show the approval link before another tool call. In Claude Code or
+  clients that hide progress, end the turn with the link and ask the person
+  to reply “Continue” after approval. Otherwise wait in this chat. Never
+  approve for the person. Use `wait_seconds` on `get_app` when offered.
 - To continue an edit, verify the draft branch and commit with your own approved
-  Git access. Stop if the head moved. For supported follow-ups, start the verified
-  helper's live editor before changing files. Keep local credentials outside the
-  checkout and use the hosted builder for checks.
+  Git access. Stop if the head moved. Start the helper's live editor only if
+  `get_app` confirms that commit and route passed for this client. Keep local
+  credentials outside the checkout and use the hosted builder for checks.
 - Return the checked preview and review links. Include `resume_prompt` when available
   so the person can continue in another client. Only use `publish_app` for a specific
   publish or undo the person requests after granting that client team access.
