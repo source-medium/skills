@@ -2,6 +2,9 @@
 
 ## December 24, 2026
 
+- **`sm-dashboard-builder` 2.3.** Review template changes on a private draft, keep
+  earlier decisions and wait for approval before publishing.
+
 - **`sm-bigquery-analyst` 3.2, `sm-dashboard-builder` 2.2.** CAC is now one
   `query_metrics` call, `customer_acquisition_cost`, and so is any other metric
   that spans tables. The skills split a metric into parts only when the call is
