@@ -15,7 +15,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.3"
+  version: "2.4"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
@@ -120,10 +120,19 @@ worth one sentence:
 - SourceMedium already ships dashboards for sales, marketing, retention, and more. If one
   answers the question, say so. `navigate_workspace` gives the link to **Dashboards**.
 - To add or change a report in the hosted Reporting App from a coding agent with a
-  terminal, use `get_app` to find the app and check draft builds, and `get_git_access` for
-  temporary access to a private copy (Admins and Editors with access to every brand). A
-  person publishes it, or asks you to with `publish_app` after turning on team publishing
-  for your client. Publish only on their explicit instruction.
+  terminal, choose the SourceMedium connection offering both `get_app` and
+  `get_git_access`. Admins and Editors with access to every brand can approve personal
+  edits. Show the approval link before another tool call. In Claude Code or
+  clients that hide progress, end the turn with the link and ask the person
+  to reply “Continue” after approval. Otherwise wait in this chat. Never
+  approve for the person. Use `wait_seconds` on `get_app` when offered.
+- To continue an edit, verify the draft branch and commit with your own approved
+  Git access. Stop if the head moved. Start the helper's live editor only if
+  `get_app` confirms that commit and route passed for this client. Keep local
+  credentials outside the checkout and use the hosted builder for checks.
+- Return the checked preview and review links. Include `resume_prompt` when available
+  so the person can continue in another client. Only use `publish_app` for a specific
+  publish or undo the person requests after granting that client team access.
 - If they want to self-host an app in code, SourceMedium's own app template is a better
   start than an empty project.
 

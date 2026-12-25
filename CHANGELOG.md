@@ -1,5 +1,10 @@
 # Changelog
 
+## December 25, 2026
+
+- **`sm-dashboard-builder` 2.4.** Continue a checked draft in another coding agent
+  and see follow-up edits in the private editor before review.
+
 ## December 24, 2026
 
 - **`sm-dashboard-builder` 2.3.** Review template changes on a private draft, keep
