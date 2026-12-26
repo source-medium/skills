@@ -53,8 +53,7 @@ Three that surprise people:
 - **Refund rate** in the catalog is negative, because refunds are stored
   negative. Show it as a positive number. On Shopify it leaves out fully refunded
   orders.
-- **`cpa` and `customer_acquisition_cost`** divide by different counts. Name the
-  one you show.
+- **`cpa`** resolves to `customer_acquisition_cost`. Show one of them.
 
 ## BI-Safe Query Rules
 
