@@ -18,7 +18,7 @@ metadata:
   author: sourcemedium
   version: "2.6"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
-  requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Connecting a Cloudflare app needs Node 20+. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
+  requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Connecting a Cloudflare app needs Node 22.19+. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
 
 # SourceMedium Dashboard Builder

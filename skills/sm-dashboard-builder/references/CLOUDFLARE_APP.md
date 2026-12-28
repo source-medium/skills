@@ -30,7 +30,8 @@ Read `EXISTING_APP.md` first. It covers who may open the page and the query behi
    outside the sandbox.
 2. Tell the person that a SourceMedium page opened, that the app will be able to read every
    store in the workspace, and that they choose **Allow** if they agree. Never choose it for
-   them. If no page opened, give them the link the script printed.
+   them. If no page opened, give them the link the script printed. If the page says it cannot
+   be approved, stop the script. It waits for a click that will not come.
 3. The script prints `vars` and `federated_credentials`. Merge them into the app's
    `wrangler.jsonc` and keep what is there. None of it is secret, so commit it. If the app
    deploys with a Wrangler environment, put both inside that environment: neither is
@@ -56,7 +57,8 @@ SM_WAREHOUSE: bindings.federatedCredential({
 
 A copy of SourceMedium's app template takes them in `worker-settings.json`. Its
 [connection guide](https://github.com/source-medium/sm-app-template/blob/main/docs/connect.md)
-shows where.
+shows where. If you copied only the template's data code into another app, also set the plain
+variable `SM_WAREHOUSE_SIGN_IN` to `cloudflare`. Without it, that code asks for a key.
 
 ## Read the Warehouse
 
@@ -120,13 +122,15 @@ binding.
 | The script says Cloudflare did not find the Worker | It is not deployed yet, or the name differs. A Wrangler environment adds its own name |
 | **Setup could not be verified**, after Allow | Google was slow to answer. Run the script again. The person chooses **Allow** again, and it picks up where it stopped |
 | **No workspace to connect** on the page | This person cannot approve it. Ask a workspace Admin |
-| **Not available here yet** on the page | Use a key, as `EXISTING_APP.md` describes |
+| **Not available here yet** on the page | Stop the script, and use a key, as `EXISTING_APP.md` describes |
 | `gcp_impersonation_denied`, soon after Allow | Google has not caught up. Wait and try again |
 | `gcp_impersonation_denied`, later on, or `UNAUTHENTICATED` from BigQuery | The access was revoked, or the Worker was deleted and created again. Ask the person before you run the script again |
 | `gcp_exchange_denied` | The call came from a preview, or from a Worker on another Cloudflare account |
 | `accessDenied` from BigQuery | The query names a table this app may not read |
 
-Running the script again for the same Worker is safe. It returns the same settings.
+Running the script again for the same Worker is safe, and returns the same settings. After its
+access was revoked, or the Worker was deleted and created again, it returns new ones. Replace
+the old settings with them and deploy.
 
 ## Replace a Key the App Already Uses
 

@@ -8,7 +8,7 @@
  * SourceMedium's Allow page in the browser, and prints the settings to add to the
  * app. An admin or editor of the workspace clicks Allow. Nothing it prints is secret.
  *
- * Needs Node 20 or newer, and a browser on the same computer.
+ * Needs Node 22.19 or newer, as Cloudflare's own tools do, and a browser on the same computer.
  */
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -36,12 +36,13 @@ const USAGE = `Usage: node connect_cloudflare_app.mjs --name WORKER_NAME [option
 /** A problem the person can act on. Anything else is a bug and keeps its stack. */
 class Stop extends Error {}
 
-/** SourceMedium's address: https, or a loopback address for testing. */
-function sourceMediumOrigin() {
-  const url = new URL(process.env.SOURCEMEDIUM_URL?.trim() || "https://urchin.sourcemedium.com");
-  const loopback = ["127.0.0.1", "localhost"].includes(url.hostname);
-  if (url.protocol !== "https:" && !loopback) throw new Stop("SOURCEMEDIUM_URL must use https://.");
-  return url.origin;
+/** A service's address, which a variable can change: https, or a loopback address for testing. */
+function serviceUrl(variable, usual) {
+  const value = process.env[variable]?.trim() || usual;
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (url?.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(url?.hostname))
+    throw new Stop(`${variable} must be an https:// address.`);
+  return url;
 }
 
 /** The program in this project's node_modules, else the one on PATH. */
@@ -74,10 +75,9 @@ async function runJson(tool, args, env = {}) {
 }
 
 /** Headers for Cloudflare's API from CLOUDFLARE_API_TOKEN or Wrangler's own sign-in. */
-async function cloudflareHeaders() {
+async function cloudflareHeaders(wrangler) {
   const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (token) return { authorization: `Bearer ${token}` };
-  const wrangler = findTool("wrangler");
   const login = wrangler && (await runJson(wrangler, ["auth", "token", "--json"]));
   if (login?.token) return { authorization: `Bearer ${login.token}` };
   if (login?.key && login.email) return { "x-auth-key": login.key, "x-auth-email": login.email };
@@ -85,7 +85,9 @@ async function cloudflareHeaders() {
 }
 
 async function cloudflareApi(path, headers) {
-  const reply = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+  // The variable Wrangler and cf read for this.
+  const api = serviceUrl("CLOUDFLARE_API_BASE_URL", "https://api.cloudflare.com/client/v4");
+  const reply = await fetch(api.href.replace(/\/$/, "") + path, {
     headers: { ...HEADERS, ...headers },
     signal: AbortSignal.timeout(REQUEST_MS),
   });
@@ -107,22 +109,29 @@ async function findWorker(name, chosenAccount) {
       `Cloudflare did not find a Worker named "${name}" on account ${account}. Deploy the app once, ` +
         "and use the name Cloudflare shows. A Wrangler environment adds its own name, as in my-app-production.",
     );
-  const headers = await cloudflareHeaders();
+  const refused = (what, status) =>
+    new Stop(
+      `Cloudflare did not let this sign-in read ${what} (HTTP ${status}). ` +
+        "Sign in again with `npx wrangler login`, or use a token that can read Workers.",
+    );
+  const wrangler = findTool("wrangler");
+  const cf = findTool("cf");
+  const headers = await cloudflareHeaders(wrangler);
   if (headers) {
-    const account = chosenAccount ?? onlyAccount((await cloudflareApi("/accounts", headers)).result ?? []);
+    let account = chosenAccount;
+    if (!account) {
+      const { status, result } = await cloudflareApi("/accounts", headers);
+      if (!Array.isArray(result)) throw refused("its accounts", status);
+      account = onlyAccount(result);
+    }
     const { status, result } = await cloudflareApi(
       `/accounts/${account}/workers/workers/${encodeURIComponent(name)}`,
       headers,
     );
     if (status === 404) throw missing(account);
-    if (!CLOUDFLARE_ID.test(result?.id ?? ""))
-      throw new Stop(
-        `Cloudflare did not let this sign-in read the Worker (HTTP ${status}). ` +
-          "Sign in again with `npx wrangler login`, or use a token that can read Workers.",
-      );
+    if (!CLOUDFLARE_ID.test(result?.id ?? "")) throw refused("the Worker", status);
     return { account, worker: result.id };
   }
-  const cf = findTool("cf");
   const login = cf && (await runJson(cf, ["auth", "whoami"]));
   if (login?.authenticated) {
     const account = chosenAccount ?? onlyAccount(login.accounts ?? []);
@@ -130,7 +139,15 @@ async function findWorker(name, chosenAccount) {
     if (!CLOUDFLARE_ID.test(found?.id ?? "")) throw missing(account);
     return { account, worker: found.id };
   }
-  throw new Stop("This computer is not signed in to Cloudflare. Run `npx wrangler login`, then this again.");
+  if (!wrangler && !cf)
+    throw new Stop(
+      "Could not find Wrangler or cf here. Install the app's packages and run this from its folder. " +
+        "Or set CLOUDFLARE_API_TOKEN to a token that can read Workers.",
+    );
+  throw new Stop(
+    `Could not use this computer's sign-in to Cloudflare. Run \`npx ${wrangler ? "wrangler" : "cf auth"} login\`, then this again. ` +
+      "Wrangler must be 4.173.0 or newer, and cf 1.4.0 or newer.",
+  );
 }
 
 function openBrowser(url) {
@@ -156,8 +173,9 @@ async function connect(origin, name, { account, worker }) {
   const received = new Promise((resolve, reject) => (settle = { resolve, reject }));
   received.catch(() => {});
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (url.pathname !== "/callback") return response.writeHead(404).end();
+    const target = [request.url, "http://127.0.0.1"];
+    const url = URL.canParse(...target) ? new URL(...target) : null;
+    if (url?.pathname !== "/callback") return response.writeHead(404).end();
     const code = url.searchParams.get("code");
     const matches = url.searchParams.get("state") === state && code;
     response
@@ -217,7 +235,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       name: { type: "string" },
-      account: { type: "string", default: process.env.CLOUDFLARE_ACCOUNT_ID },
+      account: { type: "string", default: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || undefined },
       "worker-id": { type: "string" },
       help: { type: "boolean" },
     },
@@ -229,7 +247,7 @@ async function main() {
   for (const [flag, id] of [["--account", account], ["--worker-id", worker]])
     if (id && !CLOUDFLARE_ID.test(id)) throw new Stop(`${flag} must be the 32-character id Cloudflare shows.`);
   if (worker && !account) throw new Stop("--worker-id needs --account too.");
-  const origin = sourceMediumOrigin();
+  const { origin } = serviceUrl("SOURCEMEDIUM_URL", "https://urchin.sourcemedium.com");
   const { federatedCredential, vars } = await connect(
     origin,
     name,
