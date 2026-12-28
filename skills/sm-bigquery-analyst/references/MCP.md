@@ -135,12 +135,14 @@ direct Admin or Editor with access to the whole workspace.
   `search_data_catalog` with `raw_source` first. Choosing the first table from a
   source can pause collection of its other tables, so name them before asking.
 - **`prepare_invitation`** returns a link. A person sends the invitation.
-- **`get_app`** and **`get_git_access`** let Admins and Editors with access to
-  every brand inspect and edit a private copy of the hosted Reporting App from a
-  coding agent with a terminal. A person publishes it with the review link, or asks
-  you to with **`publish_app`** after turning on team publishing for your client.
-  Publish or undo only on their explicit instruction. A request to edit or preview is
-  not one.
+- **`get_app`** finds the hosted Reporting App and checks private drafts. Prefer
+  **`get_git_access`** with a trusted terminal. In chat, a connection that allows
+  writes can use **`read_app`** to inspect the draft and **`submit_changes`** to
+  save related edits together against that revision. Show the person any approval
+  link and wait. Stop if the draft moved. Check the saved commit and each changed
+  report with `get_app` before sharing the preview and review links. A person can
+  publish from the review link. Use **`publish_app`** only for an explicit publish
+  or undo request after the person enables team publishing for this client.
 
 `navigate_workspace` finds the link to any workspace page. `get_mcp_usage` and
 `get_workspace_activity` show past calls and setting changes.
