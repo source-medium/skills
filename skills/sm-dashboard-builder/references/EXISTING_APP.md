@@ -58,8 +58,11 @@ Then:
 
 ## Read It From the Server
 
-Choose how the server signs in. Neither way reads finance or payroll tables.
+Choose how the server signs in. None of these reads finance or payroll tables.
 
+- **The app runs on Cloudflare Workers: no key.** One command and one **Allow** click connect
+  it. Follow `references/CLOUDFLARE_APP.md`. The list below still applies, except the parts
+  about keys.
 - **The app runs on Google Cloud, and the workspace is on Pro or Enterprise: no key.** An
   Admin adds the service account the app runs as in **Team → Outside access**, for the
   dataset the queries read. See
@@ -73,15 +76,16 @@ Choose how the server signs in. Neither way reads finance or payroll tables.
 
 Then:
 
-- **On your computer.** No key is needed if the person can already read the warehouse with
-  their own Google account: `gcloud auth application-default login`. Otherwise create a
-  second key for development, so either can be revoked alone.
+- **On your computer.** Outside Cloudflare, no key is needed if the person can already read
+  the warehouse with their own Google account: `gcloud auth application-default login`.
+  Otherwise create a second key for development, so either can be revoked alone.
 - **The person puts a key in the host's secret store.** Never ask for it in chat. Never
   print it, commit it, or send it to the browser.
 - **Key size.** Some hosts limit all environment variables together. AWS Lambda allows
   4 KB, and the key file takes more than half. Use the host's secret manager there.
-- **Queries.** Use Google's BigQuery client library with named parameters. The browser asks
-  for a chart by name, with dates. It never sends SQL. Set a maximum for bytes billed.
+- **Queries.** Use Google's BigQuery client library, or its REST API on Cloudflare, with
+  named parameters. The browser asks for a chart by name, with dates. It never sends SQL. Set
+  a maximum for bytes billed.
 - **Sign-in.** Check it on the route that returns the data, not only on the page.
 - **Caching.** Keep results in the server's memory for a few minutes, by query and
   parameters. Do not save them in a database, the browser, or a CDN.
@@ -90,15 +94,34 @@ Then:
 
 ## Draw It
 
-Use the app's own chart library, components, and date picker. SourceMedium's
-[public template](https://github.com/source-medium/sm-app-template) is useful to read for
-layout and wording. Do not copy a report out of it into another app: one report brings most
-of the template's shared code with it.
+Use the app's own chart library, components, and date picker.
+
+**To bring over a whole report**, copy it from SourceMedium's
+[public template](https://github.com/source-medium/sm-app-template). First compare the
+template's `package.json` with the app's:
+
+- **The app also uses React, Tailwind, and Next.js or vinext.** Copying a report works. Most
+  of a report is code shared by all of them, so copy that shared code once, keep the
+  template's folders and file names, and add reports to it one at a time.
+- **Anything else.** Rebuild the report in the app's own components. Take the layout, the
+  wording, and the SQL, not the code.
+
+When you copy:
+
+- **Keep the app's own sign-in.** The template checks who is asking on every data request.
+  Replace that check with the app's own on each route you copy. Do not just remove it.
+- **Compare the numbers.** Check each copied report against `query_metrics` on two date
+  ranges before anyone relies on it.
+- **Write down the template commit** you copied from, in the app's README. SourceMedium
+  corrects reports over time, and a copy does not get those corrections. Once a month, look at
+  the template's `updates/` folder for changes to the reports you took, and tell the person
+  about any that change a number.
 
 ## Check It
 
 - Each total matches `query_metrics` for the same dates, on two ranges.
 - A signed-out request to the data route is refused.
-- The built browser files do not contain `private_key` or the key's `client_email`.
+- If the app uses a key, the built browser files do not contain `private_key` or the key's
+  `client_email`.
 - A failed query shows an error on that chart, never a zero.
 - It works on the real host, not only on your computer.

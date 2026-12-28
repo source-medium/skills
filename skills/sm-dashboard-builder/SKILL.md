@@ -16,9 +16,9 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.5"
+  version: "2.6"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
-  requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
+  requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Connecting a Cloudflare app needs Node 20+. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
 
 # SourceMedium Dashboard Builder
@@ -136,7 +136,8 @@ one sentence:
   so the person can continue in another client. Only use `publish_app` for a specific
   publish or undo the person requests after granting that client team access.
 - To add charts to an app they already have, read `references/EXISTING_APP.md` first. It
-  covers who may see them, the query behind each chart, and the key.
+  covers who may see them, the query behind each chart, and how the server signs in. An app
+  on Cloudflare Workers needs no key: `references/CLOUDFLARE_APP.md`.
 - If they want to self-host a new app in code, SourceMedium's own app template is a better
   start than an empty project.
 
