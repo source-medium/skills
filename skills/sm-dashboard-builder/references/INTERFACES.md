@@ -11,6 +11,7 @@ If they ask where to put it:
 | A team dashboard people can filter and extend | The hosted Metabase |
 | A view inside a BI tool they already use | That tool |
 | A custom page that lasts, in code | Their copy of the Reporting App |
+| Charts inside an app they already have | That app, reading from its own server |
 | The same numbers sent every day or week | An Insights report, set up in the workspace |
 | One file, as of today | An HTML snapshot |
 
@@ -96,8 +97,8 @@ can compute them accurately.
 
 ## In Code
 
-In a codebase that already exists, use its chart library, keep queries apart from
-components, and check the rendered page in a browser.
+In a codebase that already exists, read `EXISTING_APP.md`. Use its chart library, keep
+queries apart from components, and check the rendered page in a browser.
 
 For a new app, start from SourceMedium's
 [public template](https://github.com/source-medium/sm-app-template), not an empty project.

@@ -17,7 +17,7 @@ If you are not sure of one, test it with one small chart.
 |---|---|
 | The page calls SourceMedium as each viewer | A live dashboard, by the rules below. This is the best case |
 | The page reads with one person's access | A live dashboard only if everyone who can open it may see all that person can. They can see everything a query returns, on the page or not. Write the store or brand into the query |
-| The page has its own server and one shared login | A live dashboard on an app credential from **Dashboards**, kept on the server. Everyone who can open it sees all that key can read, so the tool's own sign-in must decide who gets in. A key cannot read finance and payroll tables |
+| The page has its own server and one shared login | A live dashboard on an app credential from **Dashboards**, kept on the server. Everyone who can open it sees all that key can read, so the tool's own sign-in must decide who gets in. A key cannot read finance and payroll tables. For the brand's own app, see `EXISTING_APP.md` |
 | Only the chat can read SourceMedium | A snapshot. Put the data date in the title and say it will not update |
 
 SourceMedium must be connected in the host itself. A connection in your coding tool, or

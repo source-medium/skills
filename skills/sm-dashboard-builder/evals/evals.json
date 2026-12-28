@@ -150,6 +150,26 @@
       ]
     },
     {
+      "prompt": "Add a page with weekly revenue, ad spend and MER to our internal ops tool. It's our own web app with its own login, and everyone who uses it can see all our stores.",
+      "should_trigger": true,
+      "expectations": [
+        "keeps the app's own framework, sign-in and chart library instead of starting from the template",
+        "takes each query from data.sql in a query_metrics result and replaces only the dates, including the midnight after the last day",
+        "compares the changed query with query_metrics on two date ranges",
+        "has an Editor or Admin create a read-only key and put it in the host's secret store, and never asks for it in chat",
+        "says a copied query does not follow a later change to the metric"
+      ]
+    },
+    {
+      "prompt": "We run a client portal. Give each client a SourceMedium sales dashboard for their own store.",
+      "should_trigger": true,
+      "expectations": [
+        "says a warehouse key reads every store in the workspace, so a missed filter would show one client another's numbers",
+        "does not build the client-facing page on that key",
+        "does not describe a store filter on the page as access control"
+      ]
+    },
+    {
       "prompt": "Add a new dbt model for orders.",
       "should_trigger": false,
       "expectations": [
