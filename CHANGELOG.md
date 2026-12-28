@@ -4,7 +4,7 @@
 
 - **`sm-dashboard-builder` 2.5.** Add charts to an app you already have. The new guide
   covers who may see them, how to turn a `query_metrics` result into a query your server
-  can repeat, and where the read-only key goes.
+  can repeat, and how the server signs in, with or without a key.
 
 ## December 25, 2026
 

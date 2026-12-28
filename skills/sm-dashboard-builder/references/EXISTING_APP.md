@@ -2,19 +2,19 @@
 
 For charts inside the brand's own app, such as an internal tool or an admin panel. The app
 keeps its framework, sign-in, and chart library. Its server reads SourceMedium's warehouse
-with one read-only key. You find and check every number through the MCP first.
+as one read-only account. You find and check every number through the MCP first.
 
 `SKILL.md` says each viewer should read with their own access. Here the app's sign-in takes
 that place, so it works only when everyone who can sign in may see everything on the page.
 
 ## Before You Build
 
-1. **Who will open it?** The key reads every store in the workspace, so this suits a team
+1. **Who will open it?** The app reads every store in the workspace, so this suits a team
    whose members may all see every store. If clients, or people limited to some brands, need
    it, stop and say so. A store filter on the page is not an access rule. Suggest they
    [ask SourceMedium](https://docs.sourcemedium.com/product-tours/get-support) before going on.
 2. **Does the app have a server and a sign-in?** A page that runs only in the browser cannot
-   keep a key secret.
+   keep its access secret.
 3. **Does a report already answer it?** `navigate_workspace` gives the link to **Dashboards**.
 
 ## Get the Query for Each Chart
@@ -58,16 +58,28 @@ Then:
 
 ## Read It From the Server
 
-- **The key.** An Editor or Admin creates it in **Dashboards → Run it yourself → Other
-  tools → Create an access key**, as **Read only**, and downloads the key file. It cannot
-  read finance or payroll tables.
+Choose how the server signs in. Neither way reads finance or payroll tables.
+
+- **The app runs on Google Cloud, and the workspace is on Pro or Enterprise: no key.** An
+  Admin adds the service account the app runs as in **Team → Outside access**, for the
+  dataset the queries read. See
+  [Outside access](https://docs.sourcemedium.com/data-activation/managed-data-warehouse/overview#outside-access).
+  Google's client library then signs in by itself. Set its project to the one chosen there
+  for running queries.
+- **Anywhere else: a key.** An Editor or Admin creates it in **Dashboards → Run it yourself
+  → Other tools → Create an access key**, as **Read only** if it asks. It is shown once. On
+  that screen, open **Connecting a BI tool such as Metabase?** and choose **Download key
+  file**. Queries run in the key's own project, not the project that hosts the app.
+
+Then:
+
 - **On your computer.** No key is needed if the person can already read the warehouse with
   their own Google account: `gcloud auth application-default login`. Otherwise create a
   second key for development, so either can be revoked alone.
-- **The person puts the key in the host's secret store.** Never ask for it in chat. Never
+- **The person puts a key in the host's secret store.** Never ask for it in chat. Never
   print it, commit it, or send it to the browser.
-- **Size.** Some hosts limit all environment variables together. AWS Lambda allows 4 KB, and
-  the key file takes more than half. Use the host's secret manager there.
+- **Key size.** Some hosts limit all environment variables together. AWS Lambda allows
+  4 KB, and the key file takes more than half. Use the host's secret manager there.
 - **Queries.** Use Google's BigQuery client library with named parameters. The browser asks
   for a chart by name, with dates. It never sends SQL. Set a maximum for bytes billed.
 - **Sign-in.** Check it on the route that returns the data, not only on the page.

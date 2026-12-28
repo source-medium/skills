@@ -96,7 +96,8 @@ These five mistakes look fine on the page:
 If the page reads SourceMedium again after you finish, read
 `references/LIVE_DASHBOARDS.md`. In short: save the call with `last`, never typed dates.
 Show the date the data runs through. Save no rows, and no key or token. Each viewer should
-read with their own access.
+read with their own access. The one exception is the team's own app, in
+`references/EXISTING_APP.md`.
 
 ## 6. Lay it out
 
