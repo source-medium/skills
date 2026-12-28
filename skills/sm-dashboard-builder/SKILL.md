@@ -8,14 +8,15 @@ description: >
   hour), read the result without double counting, write SQL where no metric
   exists, and keep dates moving on a page that reloads. It works wherever the
   dashboard is built: Claude, ChatGPT, or another AI tool, Metabase, Data Studio,
-  Tableau, or Power BI, an app in code, or a one-time HTML file. Also use it for
+  Tableau, or Power BI, a new app or one the team already has, or a one-time HTML
+  file. Also use it for
   BI-ready SQL, metric definitions, and dashboard review. Do not use it to
   answer a question with no chart (use sm-bigquery-analyst) or to create
   warehouse views and tables (use sm-pipeline-builder).
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.4"
+  version: "2.5"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
@@ -114,8 +115,8 @@ Finish with `assets/dashboard_publish_checklist.md`.
 
 ## Where it can live
 
-Build where they asked. If they have not said, use the tool you are in. Three things are
-worth one sentence:
+Build where they asked. If they have not said, use the tool you are in. These are worth
+one sentence:
 
 - SourceMedium already ships dashboards for sales, marketing, retention, and more. If one
   answers the question, say so. `navigate_workspace` gives the link to **Dashboards**.
@@ -133,7 +134,9 @@ worth one sentence:
 - Return the checked preview and review links. Include `resume_prompt` when available
   so the person can continue in another client. Only use `publish_app` for a specific
   publish or undo the person requests after granting that client team access.
-- If they want to self-host an app in code, SourceMedium's own app template is a better
+- To add charts to an app they already have, read `references/EXISTING_APP.md` first. It
+  covers who may see them, the query behind each chart, and the key.
+- If they want to self-host a new app in code, SourceMedium's own app template is a better
   start than an empty project.
 
 For template updates, use this request as the default scope.
