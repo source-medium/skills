@@ -2,9 +2,10 @@
 
 ## December 29, 2026
 
-- **`sm-bigquery-analyst` 3.4.** Change how several metrics are calculated in one
-  draft, such as orders and net revenue together. The agent now drafts the version of a
-  metric your reports show, and tells you what else would move before you share the link.
+- **`sm-bigquery-analyst` 3.4.** Ask for a change to several metrics at once, such as
+  orders and net revenue without subscription orders. The agent shows the numbers before
+  and after, tells you which other metrics would move, and gives you one link for an
+  Admin to publish.
 
 ## December 28, 2026
 
