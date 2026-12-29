@@ -1,5 +1,12 @@
 # Changelog
 
+## December 29, 2026
+
+- **`sm-bigquery-analyst` 3.4.** Ask for a change to several metrics at once, such as
+  orders and net revenue without subscription orders. The agent shows the numbers before
+  and after, tells you which other metrics would move, and gives you one link for an
+  Admin to publish.
+
 ## December 28, 2026
 
 - **`sm-dashboard-builder` 2.7.** Connect an app on Cloudflare Workers without a key. A new

@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.3"
+  version: "3.4"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---
@@ -154,11 +154,10 @@ Include the `request_id` when reporting a problem.
 
 ## When the answer should last
 
-- **They want a metric itself calculated differently** across dashboards,
-  Insights, and `query_metrics` (or a new workspace metric): offer to draft it
-  with `draft_metric_definition`, and preview it with `draft_id` in
-  `query_metrics` (`references/MCP.md`). Nothing changes until a workspace Admin
-  reviews and publishes the draft.
+- **They want a metric calculated differently everywhere**, or a new metric:
+  offer to draft it with `draft_metric_definition` (`references/MCP.md`). Show
+  the numbers before and after, and say which other metrics would move. Nothing
+  changes until a workspace Admin publishes it.
 - **They settled a working rule or table note** ("wholesale never counts"):
   offer to save it as an AI instruction with `save_ai_instruction`, so every
   teammate's agent reads it. Saving replaces the whole text, so read the current

@@ -117,12 +117,17 @@ A few tools change shared settings or draft workspace changes. Use them only
 when the person asks, show what will change, and get a yes first. Most need a
 direct Admin or Editor with access to the whole workspace.
 
-- **`draft_metric_definition`** drafts a workspace calculation for a catalog
-  metric or a new `workspace_*` metric, and returns a review link for an Admin
-  to publish. Any direct member with access to every brand can ask for a draft;
-  nothing changes until an Admin publishes it. Pass `draft_id` to
-  `query_metrics` to compare numbers with an unpublished draft (the response
-  says when a draft was used).
+- **`draft_metric_definition`** drafts a change to how the team calculates a
+  metric, or a new `workspace_*` metric. Any direct member with access to every
+  brand can ask for one. No number changes until an Admin publishes it.
+  - Run `query_metrics` for the metric first. `catalog_filters` shows what it
+    leaves out today.
+  - Draft orders and net revenue together when a filter applies to both.
+    Otherwise average order value compares two different sets of orders.
+  - Where a metric has a `_summary` name, draft that one. Reports show it.
+  - Run `query_metrics` for the same dates with and without the `draft_id`.
+  - Tell the person both numbers, what else would move (`next_step` lists it),
+    and the review link. You cannot publish it for them.
 - **`save_ai_instruction`** stores guidance every teammate's agent then reads:
   one for the workspace, one for each table. It **replaces the whole text**. Read
   the current one first (`get_data_context` or a table description), merge the
