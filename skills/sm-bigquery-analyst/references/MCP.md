@@ -120,9 +120,12 @@ direct Admin or Editor with access to the whole workspace.
 - **`draft_metric_definition`** drafts a workspace calculation for a catalog
   metric or a new `workspace_*` metric, and returns a review link for an Admin
   to publish. Any direct member with access to every brand can ask for a draft;
-  nothing changes until an Admin publishes it. Pass `draft_id` to
-  `query_metrics` to compare numbers with an unpublished draft (the response
-  says when a draft was used).
+  nothing changes until an Admin publishes it. Put metrics that should move
+  together, such as orders and net revenue, in one draft: they publish together.
+  Where a metric has a `_summary` name, draft that one. It is the number reports
+  show. Then pass `draft_id` to `query_metrics` and compare with and without it.
+  `next_step` names the other metrics the draft moves, and any ratio that would
+  no longer compare the same orders. Pass that on with the link.
 - **`save_ai_instruction`** stores guidance every teammate's agent then reads:
   one for the workspace, one for each table. It **replaces the whole text**. Read
   the current one first (`get_data_context` or a table description), merge the

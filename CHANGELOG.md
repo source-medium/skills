@@ -1,5 +1,11 @@
 # Changelog
 
+## December 29, 2026
+
+- **`sm-bigquery-analyst` 3.4.** Change how several metrics are calculated in one
+  draft, such as orders and net revenue together. The agent now drafts the version of a
+  metric your reports show, and tells you what else would move before you share the link.
+
 ## December 28, 2026
 
 - **`sm-dashboard-builder` 2.7.** Connect an app on Cloudflare Workers without a key. A new
