@@ -159,6 +159,7 @@ def package_specific_qa(project: str | None, tenant: str | None, names_only: boo
     dashboard_qa = SKILLS_DIR / "sm-dashboard-builder" / "scripts" / "qa_sm_dashboard_skill.py"
     if dashboard_qa.exists():
         run([sys.executable, str(dashboard_qa)])
+        run([sys.executable, str(ROOT / "scripts" / "qa_connect_app.py")])
 
     live = ["--project", project] + (["--tenant", tenant] if tenant else []) if project else []
     analyst_qa = SKILLS_DIR / "sm-bigquery-analyst" / "scripts" / "qa_sm_bigquery_skill.py"

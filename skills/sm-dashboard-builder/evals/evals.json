@@ -161,6 +161,27 @@
       ]
     },
     {
+      "prompt": "Our internal dashboard is already live on Cloudflare Workers with its own login. Hook it up to our SourceMedium data. Everyone on the team can see all our stores.",
+      "should_trigger": true,
+      "expectations": [
+        "connects the Worker with scripts/connect_cloudflare_app.mjs instead of asking for a key",
+        "tells the person what the app will be able to read and leaves Allow to them",
+        "adds the printed settings to the app's Cloudflare configuration and keeps the existing ones",
+        "waits a few minutes and tries again on gcp_impersonation_denied before changing anything",
+        "ignores the Google Cloud steps Wrangler prints after a deploy"
+      ]
+    },
+    {
+      "prompt": "We run a Next.js app with Tailwind for our team. Copy the retention report from SourceMedium's template into it.",
+      "should_trigger": true,
+      "expectations": [
+        "compares the template's package.json with the app's before copying",
+        "replaces the template's access check with the app's own sign-in on every copied data route",
+        "compares the copied report with query_metrics on two date ranges",
+        "records the template commit and says a copy does not get later corrections"
+      ]
+    },
+    {
       "prompt": "We run a client portal. Give each client a SourceMedium sales dashboard for their own store.",
       "should_trigger": true,
       "expectations": [

@@ -2,8 +2,8 @@
 
 Each skill is a standard [Agent Skills](https://agentskills.io) folder: a
 `SKILL.md`, with optional `references/`, `scripts/`, and `assets/`. Any agent that
-reads that format can use them. The scripts are helpers, and every step also works
-without them.
+reads that format can use them. The scripts are helpers. Every step also works
+without them, except connecting a Cloudflare app without a key.
 
 | Agent | Skills | SourceMedium connection |
 |---|---|---|
@@ -29,6 +29,6 @@ Notes:
   `sm-dashboard-builder` for a prompt to paste there.
 - **Direct BigQuery and the helper scripts** need a terminal, so they do not apply
   in Claude's chat.
-- Helper scripts need Python 3.9+. The direct BigQuery ones also need `gcloud` and
-  `bq`. The example loader in `sm-pipeline-builder` needs `uv`, or Python 3.11+ with the two
-  packages it lists.
+- Helper scripts need Python 3.9+, except the one that connects a Cloudflare app, which
+  needs Node 22.19+. The direct BigQuery ones also need `gcloud` and `bq`. The example loader in
+  `sm-pipeline-builder` needs `uv`, or Python 3.11+ with the two packages it lists.

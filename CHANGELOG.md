@@ -2,10 +2,13 @@
 
 ## December 28, 2026
 
+- **`sm-dashboard-builder` 2.7.** Connect an app on Cloudflare Workers without a key. A new
+  script finds the Worker and opens SourceMedium, and someone on the team chooses
+  **Allow**. The guide for adding charts to an app you already have now also covers
+  copying a whole report from SourceMedium's template.
 - **`sm-bigquery-analyst` 3.3, `sm-dashboard-builder` 2.6.** Edit a private
   Reporting App draft in chat when your connection allows writes and offers
   `read_app` and `submit_changes`. Check the saved version before sharing it.
-
 - **`sm-dashboard-builder` 2.5.** Add charts to an app you already have. The new guide
   covers who may see them, how to turn a `query_metrics` result into a query your server
   can repeat, and how the server signs in, with or without a key.
