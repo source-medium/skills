@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.6"
+  version: "3.7"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---

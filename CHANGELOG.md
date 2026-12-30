@@ -4,8 +4,9 @@
 
 - **`sm-data-validation` 0.5.** Explains the difference from Shopify when a shopper adds
   money on a Loop exchange: SourceMedium counts it on the original purchase.
-- **`sm-bigquery-analyst` 3.6, `sm-dashboard-builder` 2.9.** Say that a total broken down by
-  an order's details can differ slightly from the number on your dashboards, either way.
+- **`sm-bigquery-analyst` 3.7, `sm-dashboard-builder` 2.10.** Say why a total broken down by
+  an order's details can add up to less than the number on your dashboards: sales reported
+  without an order have no such details. A few orders also count on another day.
 - **`sm-bigquery-analyst` 3.5, `sm-dashboard-builder` 2.8.** `aov` and `mer` now mean the
   number on your dashboards. Orders, revenue, discounts, refunds, and AOV can be broken down
   by an order's details, such as country or discount code, and still match them.
