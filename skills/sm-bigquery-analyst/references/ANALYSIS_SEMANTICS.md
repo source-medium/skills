@@ -40,14 +40,19 @@ Describe a table before relying on it.
 
 ## Reading the metric catalog
 
-- An alias resolves through its preferred metric (`aov` to
-  `average_order_value_net`). Two similar names can still differ.
-  `average_order_value_net_summary` (on `rpt_executive_summary_daily`) is the
-  AOV shown on SourceMedium dashboards, Insights reports, and the iPhone app,
-  counting refunds on the day processed. `average_order_value_net` (on
-  `obt_orders`) counts valid orders by order date for attribute splits the
-  executive summary does not carry, such as product, country, or customer.
-  Say which one you used. `cpa` resolves to `customer_acquisition_cost`, which
+- An alias resolves through its preferred metric: `aov` to
+  `average_order_value_net_summary`, `mer` to `marketing_efficiency_ratio_summary`.
+  Two similar names can still differ. A name ending in `_summary` (on
+  `rpt_executive_summary_daily`) is the number shown on SourceMedium dashboards,
+  Insights reports, and the iPhone app, counting refunds on the day processed.
+  The same name without it, such as `average_order_value_net` (on `obt_orders`),
+  counts valid orders by order date. Use the `_summary` one unless the person asks
+  for the other, and say which one you used.
+- To split reported orders, revenue, discounts, refunds, or AOV by an order detail,
+  such as country or discount code, give `query_metrics` the `obt_orders` column in
+  `group_by` or `filters`. Sales reported without an order have no such detail, so
+  the parts can add up to less than the total.
+- `cpa` resolves to `customer_acquisition_cost`, which
   divides spend by first orders.
 - `calculation` is documentation, not SQL. Its `[filter applied]` is in
   `filter_condition`, written with real column names.

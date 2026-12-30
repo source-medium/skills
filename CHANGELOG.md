@@ -1,5 +1,11 @@
 # Changelog
 
+## December 30, 2026
+
+- **`sm-bigquery-analyst` 3.5, `sm-dashboard-builder` 2.8.** `aov` and `mer` now mean the
+  number on your dashboards. Orders, revenue, discounts, refunds, and AOV can be broken down
+  by an order's details, such as country or discount code, and still match them.
+
 ## December 29, 2026
 
 - **`sm-bigquery-analyst` 3.4.** Ask for a change to several metrics at once, such as
