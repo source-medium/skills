@@ -127,8 +127,8 @@ The same three also take the details of an order, such as country or discount co
  "last": {"count": 30, "unit": "day"}, "grain": "total", "group_by": ["order_shipping_country"]}
 ```
 
-Sales reported without an order have no such detail, so these rows can add up to less than
-the headline. If the call is refused, use `order_net_revenue`, `order_count`, and
+Sales reported without an order have no such detail and a few orders count on another day,
+so these rows can differ slightly from the headline. If the call is refused, use `order_net_revenue`, `order_count`, and
 `average_order_value_net`, and say on the page that they count orders by order date.
 
 - Rows arrive in name order, not by size. Sort them on the page.

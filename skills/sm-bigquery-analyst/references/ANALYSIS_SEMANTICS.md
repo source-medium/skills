@@ -50,8 +50,8 @@ Describe a table before relying on it.
   for the other, and say which one you used.
 - To split reported orders, revenue, discounts, refunds, or AOV by an order detail,
   such as country or discount code, give `query_metrics` the `obt_orders` column in
-  `group_by` or `filters`. Sales reported without an order have no such detail, so
-  the parts can add up to less than the total.
+  `group_by` or `filters`. Sales reported without an order have no such detail and a
+  few orders count on another day, so the parts can differ slightly from the total.
 - `cpa` resolves to `customer_acquisition_cost`, which
   divides spend by first orders.
 - `calculation` is documentation, not SQL. Its `[filter applied]` is in
