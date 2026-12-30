@@ -19,7 +19,8 @@ Examples that name operator-owned tables (`<your_project>`, `<join_key>`, ...)
 cannot run here and are skipped by name.
 
 A ```json example with `metrics` is a query_metrics call. Its metrics must be in the
-live catalog, and its columns must be on every table they read.
+live catalog, and its columns must be on every table they read. Reported order
+totals also take the columns of `obt_orders`.
 
     python scripts/qa_sql_examples.py --project sm-democo
     python scripts/qa_sql_examples.py --project sourcemedium-bi --tenant <tenant> --names-only
@@ -57,6 +58,13 @@ MAX_BYTES = 2 * 1024**3
 # holds no success rows. Its examples are dry-run there, never row-checked.
 NO_ROWS_IN_DEMO = {"obt_data_movement_job_logs_v1"}
 WORKERS = 6
+# Reported totals that query_metrics adds up from orders when a call names a
+# column only `obt_orders` has.
+SPLIT_BY_ORDERS = {
+    "order_count_summary", "order_gross_revenue_summary", "order_discounts_summary",
+    "order_gross_revenue_after_discounts_summary", "order_refunds_summary",
+    "order_net_revenue_summary", "average_order_value_net_summary",
+}
 
 
 def sql_examples() -> list[tuple[str, str]]:
@@ -125,9 +133,11 @@ def metric_calls() -> list[tuple[str, dict]]:
     return found
 
 
-def tables_read(catalog: dict[str, dict], names: list[str]) -> set[str]:
-    """Every table these metrics read, through their aliases and the metrics they are built on."""
-    tables, seen, queue = set(), set(), list(names)
+def tables_read(catalog: dict[str, dict], names: list[str]) -> dict[str, set[str]]:
+    """Every table these metrics read, through their aliases and the metrics they are built on,
+    each with the metrics that read it."""
+    tables: dict[str, set[str]] = {}
+    seen, queue = set(), list(names)
     while queue:
         name = queue.pop()
         if name in seen or name not in catalog:
@@ -139,7 +149,7 @@ def tables_read(catalog: dict[str, dict], names: list[str]) -> set[str]:
             continue
         # A metric built from several tables names no one table: "Multiple models".
         if re.fullmatch(r"\w+", row["underlying_model"] or ""):
-            tables.add(row["underlying_model"])
+            tables.setdefault(row["underlying_model"], set()).add(name)
         queue.extend(re.findall(r"\w+", row["dependent_metrics"] or ""))
     return tables
 
@@ -161,9 +171,15 @@ def check_metric_calls(project: str, location: str | None, datasets: dict[str, s
             failures.append(f"FAIL {where}\n  not in the catalog: {', '.join(missing)}")
             continue
         columns = [*call.get("group_by", []), *(f["column"] for f in call.get("filters", []))]
+        select = f"SELECT {', '.join(columns)} FROM `{project}.{datasets['sm_transformed_v2']}."
         try:
-            for table in sorted(tables_read(catalog, call["metrics"])) if columns else []:
-                dry_run(project, location, f"SELECT {', '.join(columns)} FROM `{project}.{datasets['sm_transformed_v2']}.{table}`")
+            for table, metrics in sorted(tables_read(catalog, call["metrics"]).items()) if columns else []:
+                try:
+                    dry_run(project, location, f"{select}{table}`")
+                except BqError:
+                    if not metrics <= SPLIT_BY_ORDERS:
+                        raise
+                    dry_run(project, location, f"{select}obt_orders`")
         except BqError as exc:
             failures.append(f"FAIL {where}\n  {str(exc).splitlines()[-1][:400]}")
     print(f"{len(calls) - len(failures)} of {len(calls)} query_metrics examples match the catalog")
