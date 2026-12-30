@@ -319,7 +319,7 @@ says so.
 | `refund-attribution` | gross and discounts equal; SM carries more refund, dated after the export's last day (or undated) | refund timing |
 | `prior-period-return` | Shopify row with `orders` = 0: a refund, booked on the refund day, of an order sold before the export | refund attribution |
 | `discount-basis` | gross equal, discounts differ | discount allocation, gift card as discount |
-| `gross-delta` | gross differs | order edit, line basis, gift card product, tip |
+| `gross-delta` | gross differs | order edit, line basis, gift card product, tip, money added on a Loop exchange |
 | `shipping-tax-delta` | net equal, total differs | shipping or tax inclusion |
 | `sm-invalid` | Shopify counts it, SM marks it invalid | validity definition |
 | `sm-channel` | Shopify counts it, SM buckets it `excluded`, `draft_orders`, or `exchanged` | channel scope |

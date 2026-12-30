@@ -224,6 +224,13 @@ placement (Shopify books the edit on the edit day, so the original day's
 gross stays put), or includes a tip, a gift card product (excluded from
 Shopify gross sales), or a 100% discounted line.
 
+**Money added on a Loop exchange** looks the same. Loop creates a second order
+for the replacement, and Shopify books what the shopper added there.
+SourceMedium books it on the original purchase, which surfaces as
+`gross-delta`, and buckets the replacement `exchanged`, which surfaces as
+`sm-channel`, so the two offset. `root_sm_order_key` on `obt_orders` names the
+purchase.
+
 **Detect:** per-order deltas in `matched_deltas.csv`; read the order with
 `get_shopify_order` (line items with unit prices and discounts, refunds;
 see `SHOPIFY_RAW_EXPORT.md`), or open it in Shopify admin (vector 3 or the
