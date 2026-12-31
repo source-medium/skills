@@ -72,7 +72,7 @@ What was net revenue last week, and how does that compare with the week before?
 
 | Skill | Ask it to | Writes? |
 |---|---|---|
-| [`sm-bigquery-analyst`](skills/sm-bigquery-analyst) | Answer questions, connect and check access, set up recurring reports | No |
+| [`sm-bigquery-analyst`](skills/sm-bigquery-analyst) | Answer questions, connect and check access, set up recurring reports and alerts | Never your data. When you ask, it can save reports, alerts and settings in SourceMedium |
 | [`sm-dashboard-builder`](skills/sm-dashboard-builder) | Get the right SourceMedium data behind every chart, wherever the dashboard is built: which call to make, how to read it, and how to keep it live | No |
 | [`sm-pipeline-builder`](skills/sm-pipeline-builder) | Save a query as a view or table, schedule it, model it, or load an outside source | Yes, to your own datasets. Needs Pro or Enterprise |
 | [`sm-data-validation`](skills/sm-data-validation) | Explain why a number differs from Shopify, order by order | No |

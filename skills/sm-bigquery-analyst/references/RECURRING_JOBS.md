@@ -20,10 +20,11 @@ number.
 
 ## Reports, alerts, and briefings in SourceMedium
 
-SourceMedium calls these Insights. It runs them, waits for late data, and sends the
-email, so nothing has to stay running on the person's side. Set one up from the chat
-when the connection lists the tools above. If it does not, `navigate_workspace` gives
-the link to **Insights**, where a person can.
+SourceMedium calls these Insights. It runs them and sends the email, so nothing has to
+stay running on the person's side. Reports and metric alerts wait for late data. An
+Admin or Editor can set one up from the chat, for the stores they can access. If the
+connection does not list the tools above, `navigate_workspace` gives the link to
+**Insights**, where they can do it.
 
 - **Look first.** `list_insights` shows what already runs. A request for something new
   is a new Insight, even when a similar one exists.
@@ -32,7 +33,8 @@ the link to **Insights**, where a person can.
   the team is covered.
 - **An alert looks at one metric, once a day, on the last full day.** It compares with a
   number or with the day before. For a single order, a check within the day, or a
-  comparison with last week, say that it cannot, and offer a report or a briefing.
+  comparison with last week, say that it cannot, and offer a report or a briefing. A
+  person can also describe another daily condition under **New alert** in Insights.
 - **Read the rule back in the person's words.** `rule` states it with its unit, and
   `latest_check` shows what the last full day would have done. If the limit would fire
   every day, say so.
@@ -41,7 +43,7 @@ the link to **Insights**, where a person can.
   daily report. Do not swap in another metric without asking.
 - **A briefing is not saved until the person opens the link** and chooses **Create
   briefing**. Write the question to stand alone: later runs see none of this chat.
-- **To change one**, read it with `get_insight` first. An Insight that others also
+- **To change one**, read it with `get_insight` first. One that anyone else is set to
   receive can only be changed in the app.
 
 The rest of this guide is for a job that needs its own agent.
