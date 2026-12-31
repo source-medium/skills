@@ -12,7 +12,7 @@ If they ask where to put it:
 | A view inside a BI tool they already use | That tool |
 | A custom page that lasts, in code | Their copy of the Reporting App |
 | Charts inside an app they already have | That app, reading from its own server |
-| The same numbers sent every day or week | An Insights report, set up in the workspace |
+| The same numbers sent every day or week | A SourceMedium report. Create it with `create_scheduled_report` if the connection lists it, or in **Insights** |
 | One file, as of today | An HTML snapshot |
 
 ## BI Tools and Plans

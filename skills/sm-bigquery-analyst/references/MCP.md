@@ -139,6 +139,10 @@ direct Admin or Editor with access to the whole workspace.
 - **`add_raw_tables`** selects source tables for delivery. Check
   `search_data_catalog` with `raw_source` first. Choosing the first table from a
   source can pause collection of its other tables, so name them before asking.
+- **`create_scheduled_report`** and **`create_metric_alert`** email only the person who
+  asked, so a clear request is enough. **`prepare_briefing`** returns a link, and a
+  person creates it. **`update_insight`** changes one that nobody else receives. See
+  `references/RECURRING_JOBS.md` for which to choose.
 - **`prepare_invitation`** returns a link. A person sends the invitation.
 - **`get_app`** finds the hosted Reporting App and checks private drafts. Prefer
   **`get_git_access`** with a trusted terminal. In chat, a connection that allows
