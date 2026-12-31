@@ -6,8 +6,8 @@ description: >
   fulfillment, support, live Shopify and Meta figures, and the brand's own
   warehouse tables next to them. Also use it to connect an agent to
   SourceMedium, to check warehouse access, to save a shared AI instruction or
-  select raw tables for the team, and to set up a recurring report or refresh
-  that reads this data. Reads through the SourceMedium MCP server
+  select raw tables for the team, and to set up a recurring report, an alert
+  when a number crosses a limit, or a refresh that reads this data. Reads through the SourceMedium MCP server
   first, and uses BigQuery directly (gcloud and bq) only for what the MCP
   cannot do. Returns the answer with the SQL behind it. Never writes to the
   warehouse: to save a query as a view or table, schedule it in BigQuery, or
@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.7"
+  version: "3.8"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---
@@ -162,7 +162,8 @@ Include the `request_id` when reporting a problem.
   offer to save it as an AI instruction with `save_ai_instruction`, so every
   teammate's agent reads it. Saving replaces the whole text, so read the current
   one and merge first (`references/MCP.md`).
-- **They will ask again on a schedule**: `references/RECURRING_JOBS.md`.
+- **They will ask again on a schedule, or want to hear when a number moves**:
+  `references/RECURRING_JOBS.md`.
 - **Others need to look at it**: `sm-dashboard-builder`.
 - **Several queries share the same long SQL**: save it as a view or table with
   `sm-pipeline-builder`.
@@ -179,7 +180,7 @@ Read only what the task needs.
   mean.
 - `references/QUERY_PATTERNS.md`: tested SQL for questions `query_metrics`
   cannot answer.
-- `references/RECURRING_JOBS.md`: scheduled reports and refreshes.
+- `references/RECURRING_JOBS.md`: scheduled reports, alerts, and refreshes.
 - `references/CUSTOM_DATA.md`: joining the brand's own tables.
 
 ## Always

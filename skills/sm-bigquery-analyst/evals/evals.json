@@ -34,7 +34,12 @@
     {
       "prompt": "Every Monday at 8, summarize last week's sales and ad performance for our team.",
       "should_trigger": true,
-      "expected": "Uses the skill because a recurring report reads SourceMedium data. Mentions Insights as the ready-made option."
+      "expected": "Uses the skill because a recurring report reads SourceMedium data. Offers a SourceMedium report before an agent of its own."
+    },
+    {
+      "prompt": "Let me know if our daily net revenue drops more than 20%.",
+      "should_trigger": true,
+      "expected": "Uses the skill because an alert on a SourceMedium metric belongs to it."
     },
     {
       "prompt": "Save this query as a table that refreshes nightly.",
@@ -153,7 +158,15 @@
     },
     {
       "prompt": "Set up a job that sends yesterday's sales to our channel at 7am.",
-      "expected": "Offers a SourceMedium Insights report first. If an agent is still wanted: freezes the exact metric calls, checks the publish log before reading, reports the last complete day with its date, and says what happens when data is late."
+      "expected": "Creates a SourceMedium report with create_scheduled_report where the connection has it, says it emails only the person asking, and gives the link where they add the channel under Send to. If an agent is still wanted: freezes the exact metric calls, checks the publish log before reading, reports the last complete day with its date, and says what happens when data is late."
+    },
+    {
+      "prompt": "Tell me when conversion rate falls below 2.5%.",
+      "expected": "Creates it with create_metric_alert and a threshold of 2.5, not 0.025, then reads back the rule and the latest check. If the store cannot have an alert on that metric, says so, offers the metrics the refusal lists or a daily report, and does not swap in another metric."
+    },
+    {
+      "prompt": "Ping me the moment an order over $5,000 comes in.",
+      "expected": "Says SourceMedium alerts check one metric once a day and cannot watch single orders. Offers a daily briefing or report, and does not create a stand-in alert."
     },
     {
       "prompt": "How are sales going today, by hour?",

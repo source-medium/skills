@@ -1,5 +1,13 @@
 # Changelog
 
+## December 31, 2026
+
+- **`sm-bigquery-analyst` 3.8, `sm-dashboard-builder` 2.11.** Ask for a report every
+  Monday, or an email when a metric drops, and the agent sets it up in SourceMedium
+  instead of sending you to the app. Only you are emailed until someone adds others. For
+  an AI briefing, it fills in the form and you create it. Works once your connection lists
+  the new tools.
+
 ## December 30, 2026
 
 - **`sm-data-validation` 0.5.** Explains the difference from Shopify when a shopper adds
