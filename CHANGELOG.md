@@ -1,5 +1,11 @@
 # Changelog
 
+## January 1, 2027
+
+- **`sm-bigquery-analyst` 3.9.** Notes that `obt_shipments` also covers ShipHero
+  parcels (`source_system = 'shiphero'`) for stores without Shopify orders, without
+  carrier transit or delivery times.
+
 ## December 31, 2026
 
 - **`sm-bigquery-analyst` 3.8, `sm-dashboard-builder` 2.11.** Ask for a report every
