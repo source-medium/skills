@@ -205,9 +205,12 @@ mixed carts included. Subscriber and churn tables are on Pro.
 - `obt_purchase_order_lines` holds an order once per system. Filter one
   `source_system`, and group by `currency_code` before adding costs. Its `sku`
   keeps source casing: join on `LOWER(TRIM(sku))`.
-- `rpt_shopify_order_fulfillment`, `rpt_fulfillment_backlog_daily`, and
-  `obt_shipments` cover only stores whose orders all come through SourceMedium's
-  own Shopify connection. No rows means not covered, not that nothing is late.
+- `rpt_shopify_order_fulfillment` and `rpt_fulfillment_backlog_daily` cover only
+  stores whose orders all come through SourceMedium's own Shopify connection.
+  `obt_shipments` follows the same rule for Shopify stores, and also lists
+  ShipHero parcels (`source_system = 'shiphero'`) for stores without Shopify
+  orders (without carrier transit or delivery times). No rows means not covered,
+  not that nothing is late.
 - The backlog tables count a queue once a day, on a UTC date. Zero is a clear
   queue. A missing day was never counted.
 - `obt_return_inspections` is the warehouse's view of a return, and `fct_returns`
