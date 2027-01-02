@@ -17,7 +17,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "3.9"
+  version: "3.10"
   short-description: "Answer questions from SourceMedium data, with the SQL."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. Direct BigQuery is optional: it uses the person's own Google account with gcloud and bq, and Python 3.9+ for the helper scripts."
 ---
@@ -78,7 +78,9 @@ aggregated query.
 4. **Ask for a ratio by name too, even when it spans tables.** `query_metrics`
    adds up each side on its own table, for the same dates, then divides. It also uses
    the workspace's own definition, if it has published one.
-   - CAC: `customer_acquisition_cost`.
+   - CAC: `customer_acquisition_cost_summary`, the figure dashboards show. Only if it
+     refuses a split, try `customer_acquisition_cost`. That one leaves out orders
+     refunded in full later, so it can read higher. Say which you used.
    - MER and blended ROAS: `marketing_efficiency_ratio_summary` is on the sales-report
      basis: a refund counts on the day it was processed. Show it with
      `order_net_revenue_summary`. Beside `order_net_revenue`, which puts a refund on
@@ -90,8 +92,7 @@ aggregated query.
      result's dates.
 
    This keeps SourceMedium's filters, which change when it adds a sales channel.
-   Do not retype them, and do not swap in a similar metric: the executive
-   summary's new-customer count is not limited to CAC's sales channels.
+   Do not retype them, and do not swap in a similar metric.
 5. **Drill with SQL.** When the question goes deeper than `query_metrics` can
    group, start from the `sql` it returned, keep its expression and filters,
    and add the dimensions or joins. The drill-down must add up to the anchor. If

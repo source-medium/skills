@@ -1,5 +1,12 @@
 # Changelog
 
+## January 2, 2027
+
+- **`sm-bigquery-analyst` 3.10, `sm-dashboard-builder` 2.12.** CAC is now the number on
+  your dashboards, `customer_acquisition_cost_summary`. The older
+  `customer_acquisition_cost` leaves out orders refunded in full later, so it can read
+  higher. The agent uses it only for a split the dashboard number does not have.
+
 ## January 1, 2027
 
 - **`sm-bigquery-analyst` 3.9.** Notes that `obt_shipments` also covers ShipHero
