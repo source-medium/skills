@@ -30,6 +30,14 @@ def expect(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def find_node() -> str:
+    """Node itself. A version manager puts a shell script on PATH, which cannot run with the empty PATH used here."""
+    command = shutil.which("node")
+    if not command:
+        raise SystemExit("Install Node to check connect_cloudflare_app.mjs.")
+    return subprocess.run([command, "-p", "process.execPath"], capture_output=True, text=True, check=True).stdout.strip()
+
+
 def visit(url: str) -> int:
     try:
         return urllib.request.urlopen(url, timeout=10).status
@@ -57,7 +65,7 @@ def connect(status: int, answer: dict) -> tuple[int, str, str]:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     # An empty PATH leaves no browser for the script to open. The ids given skip Cloudflare.
     process = subprocess.Popen(
-        [shutil.which("node"), str(SCRIPT), "--name", "my-app", "--account", ACCOUNT, "--worker-id", WORKER],
+        [find_node(), str(SCRIPT), "--name", "my-app", "--account", ACCOUNT, "--worker-id", WORKER],
         env={"PATH": "", "SOURCEMEDIUM_URL": f"http://127.0.0.1:{server.server_port}"},
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -113,7 +121,7 @@ def look_up(
 
     server = HTTPServer(("127.0.0.1", 0), Cloudflare)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    node = shutil.which("node")
+    node = find_node()
     with tempfile.TemporaryDirectory() as folder:
         for name, answers in tools.items():
             program = Path(folder) / name
@@ -187,8 +195,6 @@ def check_look_ups() -> None:
 
 
 def main() -> int:
-    if not shutil.which("node"):
-        raise SystemExit("Install Node to check connect_cloudflare_app.mjs.")
     code, output, errors = connect(200, ANSWER)
     expect(code == 0, errors)
     expect(json.loads(output) == {"vars": ANSWER["vars"], "federated_credentials": [ANSWER["federatedCredential"]]}, output)

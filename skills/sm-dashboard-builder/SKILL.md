@@ -16,7 +16,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: sourcemedium
-  version: "2.11"
+  version: "2.12"
   short-description: "Build dashboards on SourceMedium data that match your metrics."
   requirements: "Works on every SourceMedium plan through the SourceMedium MCP server. BI tools that need a key use one from Dashboards in the workspace. Connecting a Cloudflare app needs Node 22.19+. Joining the brand's own warehouse tables needs Pro or Enterprise. The optional HTML snapshot builder needs Python 3.9+."
 ---
@@ -65,7 +65,7 @@ brands, who cannot run SQL.
 | A breakdown | `grain: "total"` with `group_by`. Sort the rows on the page |
 | Ads by platform | `group_by: ["source_system"]`. On ad data, `sm_channel` is not the platform |
 | MER | `marketing_efficiency_ratio_summary` |
-| CAC | `customer_acquisition_cost` |
+| CAC | `customer_acquisition_cost_summary` |
 | Today so far | `grain: "hour"`, for metrics with live data |
 | Products, cohorts, the brand's own tables | `run_bigquery_sql`, aggregated to what the chart draws |
 

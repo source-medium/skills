@@ -52,8 +52,8 @@ Describe a table before relying on it.
   such as country or discount code, give `query_metrics` the `obt_orders` column in
   `group_by` or `filters`. Sales reported without an order have no such detail, so the
   parts can add up to less than the total. A few orders also count on another day.
-- `cpa` resolves to `customer_acquisition_cost`, which
-  divides spend by first orders.
+- `cpa` and `cac` resolve to `customer_acquisition_cost_summary`, which divides
+  spend by new customers' orders. It is not a platform's own cost per conversion.
 - `calculation` is documentation, not SQL. Its `[filter applied]` is in
   `filter_condition`, written with real column names.
 - `metric_time_expression` is the date the metric reports on.

@@ -163,14 +163,14 @@ order's date, so the two do not match. Use one of them across the dashboard, and
 ### CAC
 
 ```json
-{"metrics": ["customer_acquisition_cost", "total_ad_spend", "new_customer_order_count"],
+{"metrics": ["customer_acquisition_cost_summary", "total_ad_spend_summary", "new_customer_order_count_summary"],
  "last": {"count": 12, "unit": "week"}, "grain": "week"}
 ```
 
-Spend and new customers are on different tables. The call adds up each one for the same
-dates, then divides. Spend in a period with no new customers has no CAC: leave a gap. Do not
-use the new customers in the executive summary, which are not limited to the sales channels
-CAC counts.
+CAC is the other two divided, so the three agree on the page. Spend in a period with no new
+customers has no CAC: leave a gap. Only if a split is refused, try
+`customer_acquisition_cost`. It leaves out orders refunded in full later, so do not show it
+beside these.
 
 ### Today, by the hour
 
